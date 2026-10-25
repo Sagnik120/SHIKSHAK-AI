@@ -75,6 +75,14 @@ Thumbs.db
 *.tar.gz
 *.zip
 
+# Personal / internal notes (not part of the project)
+interview/
+FRONTEND/DESIGN_SYSTEM.md
+
 # Claude
 .claude/
 CLAUDE.md
+
+# Personal portfolio write-up
+My_porfolio.md
+My_porfolio/
