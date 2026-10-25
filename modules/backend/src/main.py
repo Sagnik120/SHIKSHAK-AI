@@ -180,7 +180,13 @@ def health_check():
 
 # --- Static frontend ------------------------------------------------------
 # Mounted last so it never shadows an API route.
-if FRONTEND_DIR.exists():
+# SERVE_LEGACY_UI=false (set by run.py) leaves this port API-only, so the
+# Next.js app on port 3000 is the only website.
+_SERVE_LEGACY_UI = os.getenv("SERVE_LEGACY_UI", "true").strip().lower() not in ("0", "false", "no", "off")
+
+if not _SERVE_LEGACY_UI:
+    logger.info("Legacy static frontend disabled (SERVE_LEGACY_UI=false); serving the API only")
+elif FRONTEND_DIR.exists():
 
     @app.get("/", include_in_schema=False)
     def index():
