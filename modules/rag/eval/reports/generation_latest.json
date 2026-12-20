@@ -1,0 +1,26 @@
+{
+  "prod-deployed": {
+    "n": 25,
+    "faithfulness": 1.0,
+    "correctness": 0.76,
+    "correctness_by_style": {
+      "concept": 1.0,
+      "factoid": 1.0,
+      "hindi": 0.0,
+      "hinglish": 1.0,
+      "paraphrase": 0.8
+    }
+  },
+  "prod-deployed+bm25+hi-translate": {
+    "n": 25,
+    "faithfulness": 0.935,
+    "correctness": 0.96,
+    "correctness_by_style": {
+      "concept": 1.0,
+      "factoid": 1.0,
+      "hindi": 1.0,
+      "hinglish": 1.0,
+      "paraphrase": 0.8
+    }
+  }
+}

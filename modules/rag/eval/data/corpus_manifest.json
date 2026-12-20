@@ -1,0 +1,86 @@
+[
+  {
+    "document_id": "photosynthesis",
+    "title": "Photosynthesis",
+    "subject": "biology",
+    "source": "https://en.wikipedia.org/wiki/Photosynthesis",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "cell_biology",
+    "title": "Cell (biology)",
+    "subject": "biology",
+    "source": "https://en.wikipedia.org/wiki/Cell_(biology)",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "human_digestive_system",
+    "title": "Human digestive system",
+    "subject": "biology",
+    "source": "https://en.wikipedia.org/wiki/Human_digestive_system",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "newtons_laws",
+    "title": "Newton's laws of motion",
+    "subject": "physics",
+    "source": "https://en.wikipedia.org/wiki/Newton's_laws_of_motion",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "electric_current",
+    "title": "Electric current",
+    "subject": "physics",
+    "source": "https://en.wikipedia.org/wiki/Electric_current",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "chemical_bond",
+    "title": "Chemical bond",
+    "subject": "chemistry",
+    "source": "https://en.wikipedia.org/wiki/Chemical_bond",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "periodic_table",
+    "title": "Periodic table",
+    "subject": "chemistry",
+    "source": "https://en.wikipedia.org/wiki/Periodic_table",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "water_cycle",
+    "title": "Water cycle",
+    "subject": "geography",
+    "source": "https://en.wikipedia.org/wiki/Water_cycle",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "monsoon",
+    "title": "Monsoon",
+    "subject": "geography",
+    "source": "https://en.wikipedia.org/wiki/Monsoon",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "french_revolution",
+    "title": "French Revolution",
+    "subject": "history",
+    "source": "https://en.wikipedia.org/wiki/French_Revolution",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "indian_independence_movement",
+    "title": "Indian independence movement",
+    "subject": "history",
+    "source": "https://en.wikipedia.org/wiki/Indian_independence_movement",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "document_id": "machine_learning",
+    "title": "Machine learning",
+    "subject": "computer science",
+    "source": "https://en.wikipedia.org/wiki/Machine_learning",
+    "license": "CC BY-SA 4.0"
+  }
+]

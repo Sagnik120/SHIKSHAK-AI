@@ -23,8 +23,16 @@ logger = logging.getLogger(__name__)
 class ChromaVectorStoreAdapter(VectorStoreAdapter):
     """Chroma implementation of the vector store adapter."""
 
-    def __init__(self, persist_dir: Optional[str] = None):
+    def __init__(self, persist_dir: Optional[str] = None, namespace: str = ""):
         self.persist_dir = persist_dir or os.environ.get("CHROMA_PERSIST_DIR", "./chroma_db")
+        # Optional collection-name prefix. Chroma shares collections across
+        # clients in one process, so two stores built with different embedding
+        # models must not use the same names. Empty keeps the original naming,
+        # so existing indexes stay readable.
+        self.namespace = namespace
+        # Sparse scoring: "bm25" (term-frequency saturation + chunk-length
+        # normalisation) or the original "tfidf". See RAG_SPARSE in .env.example.
+        self.sparse_scoring = os.environ.get("RAG_SPARSE", "tfidf").strip().lower()
         self._client = None
         self._sparse_store: Dict[str, Dict[str, Dict[str, float]]] = {}  # doc_id -> chunk_id -> sparse_dict
         self._chunk_lookup: Dict[str, Dict[str, Chunk]] = {}  # doc_id -> chunk_id -> Chunk
@@ -56,6 +64,8 @@ class ChromaVectorStoreAdapter(VectorStoreAdapter):
         if client == "mock":
             return None
         safe_name = f"doc_{document_id.replace('-', '_')}"
+        if self.namespace:
+            safe_name = f"{self.namespace}_{safe_name}"
         return client.get_or_create_collection(
             name=safe_name,
             metadata={"hnsw:space": "cosine"}
@@ -155,9 +165,15 @@ class ChromaVectorStoreAdapter(VectorStoreAdapter):
                         })
                 return matches
             except Exception as e:
-                logger.error(f"Chroma dense query failed: {e}")
+                # Typically a dimension mismatch: the index was built with a
+                # different embedding model than the one now configured. Returning
+                # arbitrary chunks here would ground lessons on unrelated text with
+                # no visible error, so return nothing; retrieval then reports
+                # insufficient context and the document should be re-ingested.
+                logger.error(f"Chroma dense query failed for document {document_id}: {e}")
+                return []
 
-        # Fallback memory lookup
+        # Memory lookup: only when Chroma itself is unavailable (mock client).
         doc_chunks = self._chunk_lookup.get(document_id, {})
         return [
             {
@@ -190,6 +206,10 @@ class ChromaVectorStoreAdapter(VectorStoreAdapter):
         total_chunks = max(self._doc_chunk_count.get(document_id, 1), 1)
         df_map = self._doc_freq.get(document_id, {})
 
+        if self.sparse_scoring == "bm25":
+            scores = self._bm25(document_id, query_sparse, inv_idx, doc_sparse, df_map, total_chunks)
+            return self._sparse_results(scores, doc_chunks, top_k)
+
         # Accumulate scores using inverted index (only touch relevant chunks)
         scores: Dict[str, float] = {}
         for term, q_weight in query_sparse.items():
@@ -203,7 +223,30 @@ class ChromaVectorStoreAdapter(VectorStoreAdapter):
                 tf = doc_sparse.get(chunk_id, {}).get(term, 0.0)
                 scores[chunk_id] = scores.get(chunk_id, 0.0) + (q_weight * tf * idf)
 
-        # Sort by score descending and take top_k
+        return self._sparse_results(scores, doc_chunks, top_k)
+
+    # BM25 parameters (Robertson & Zaragoza): k1 saturates repeated terms,
+    # b normalises for chunk length.
+    _K1, _B = 1.2, 0.75
+
+    def _bm25(self, document_id, query_sparse, inv_idx, doc_sparse, df_map, n) -> Dict[str, float]:
+        lengths = {cid: sum(w.values()) for cid, w in doc_sparse.items()}
+        avgdl = (sum(lengths.values()) / len(lengths)) if lengths else 1.0
+        scores: Dict[str, float] = {}
+        for term, q_weight in query_sparse.items():
+            posting = inv_idx.get(term)
+            if not posting:
+                continue
+            df = df_map.get(term, len(posting))
+            idf = math.log(1.0 + (n - df + 0.5) / (df + 0.5))
+            for cid in posting:
+                tf = doc_sparse.get(cid, {}).get(term, 0.0)
+                norm = tf + self._K1 * (1 - self._B + self._B * lengths.get(cid, avgdl) / (avgdl or 1.0))
+                scores[cid] = scores.get(cid, 0.0) + q_weight * idf * tf * (self._K1 + 1) / (norm or 1.0)
+        return scores
+
+    @staticmethod
+    def _sparse_results(scores: Dict[str, float], doc_chunks, top_k: int) -> List[Dict[str, Any]]:
         sorted_results = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:top_k]
 
         results = []

@@ -42,7 +42,7 @@ chroma_db/
 data/shikshak.db*
 
 # User data: uploads, rendered media, dev email outbox, runtime data
-data/
+/data/
 demo_data/
 instructions/
 current_task/

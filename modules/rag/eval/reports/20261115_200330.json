@@ -1,0 +1,1234 @@
+{
+  "prod-deployed": {
+    "variant": {
+      "embedder": "e5-small",
+      "mode": "hybrid",
+      "rerank": "lexical",
+      "pool": 10,
+      "production": true,
+      "notes": "Docker profile, end to end"
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 7.3499580030329525,
+      "latency_p95_ms": 29.9414999972214
+    },
+    "ndcg@5_by_style": {}
+  },
+  "prod-full": {
+    "variant": {
+      "embedder": "bge-m3",
+      "mode": "hybrid",
+      "rerank": "cross",
+      "pool": 10,
+      "production": true,
+      "notes": ".env profile, end to end"
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.4,
+        0.0,
+        0.8
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 1050.9043329948327,
+      "latency_p95_ms": 1098.4477499951026
+    },
+    "ndcg@5_by_style": {}
+  },
+  "e5:dense": {
+    "variant": {
+      "embedder": "e5-small",
+      "mode": "dense",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 7.219375002023298,
+      "latency_p95_ms": 8.70254199980991
+    },
+    "ndcg@5_by_style": {}
+  },
+  "e5:sparse": {
+    "variant": {
+      "embedder": "e5-small",
+      "mode": "sparse",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 5.748540999775287,
+      "latency_p95_ms": 5.972167004074436
+    },
+    "ndcg@5_by_style": {}
+  },
+  "e5:hybrid": {
+    "variant": {
+      "embedder": "e5-small",
+      "mode": "hybrid",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 6.435375005821697,
+      "latency_p95_ms": 7.61070800217567
+    },
+    "ndcg@5_by_style": {}
+  },
+  "e5:hybrid+lexrerank": {
+    "variant": {
+      "embedder": "e5-small",
+      "mode": "hybrid",
+      "rerank": "lexical",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 7.132250000722706,
+      "latency_p95_ms": 8.803833996353205
+    },
+    "ndcg@5_by_style": {}
+  },
+  "bge:dense": {
+    "variant": {
+      "embedder": "bge-m3",
+      "mode": "dense",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 22.628875005466398,
+      "latency_p95_ms": 68.95420900400495
+    },
+    "ndcg@5_by_style": {}
+  },
+  "bge:sparse": {
+    "variant": {
+      "embedder": "bge-m3",
+      "mode": "sparse",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 21.345875000406522,
+      "latency_p95_ms": 22.218958001758438
+    },
+    "ndcg@5_by_style": {}
+  },
+  "bge:hybrid": {
+    "variant": {
+      "embedder": "bge-m3",
+      "mode": "hybrid",
+      "rerank": "none",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 21.930541995970998,
+      "latency_p95_ms": 22.63995799876284
+    },
+    "ndcg@5_by_style": {}
+  },
+  "bge:hybrid+cross": {
+    "variant": {
+      "embedder": "bge-m3",
+      "mode": "hybrid",
+      "rerank": "cross",
+      "pool": 10,
+      "production": false,
+      "notes": ""
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 1139.8711250003544,
+      "latency_p95_ms": 1343.9907079955447
+    },
+    "ndcg@5_by_style": {}
+  },
+  "lexical:hybrid": {
+    "variant": {
+      "embedder": "lexical",
+      "mode": "hybrid",
+      "rerank": "lexical",
+      "pool": 10,
+      "production": false,
+      "notes": "no-model lite profile"
+    },
+    "metrics": {
+      "n_ranked": 0,
+      "recall@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@3": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@5": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "recall@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "precision@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ndcg@10": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mrr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "oos_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "false_rejection_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_unanswerable": 5,
+      "latency_p50_ms": 1.334208995103836,
+      "latency_p95_ms": 2.3094580028555356
+    },
+    "ndcg@5_by_style": {}
+  }
+}

@@ -48,8 +48,12 @@ def _cached_embed_query(
     adapter: BaseEmbeddingAdapter,
     query: str
 ) -> Tuple[List[float], Dict[str, float]]:
-    """Embed query with LRU cache. Cache hit eliminates ~200-400ms latency."""
-    key = _cache_key(query)
+    """Embed query with LRU cache. Cache hit eliminates ~200-400ms latency.
+
+    Keyed by model as well as text: a vector from one embedding model is
+    meaningless (often the wrong dimension) for another model's index.
+    """
+    key = _cache_key(f"{type(adapter).__name__}:{getattr(adapter, 'model_name', '')}:{id(adapter)}\x00{query}")
 
     if key in _embed_cache:
         logger.debug(f"Embedding cache HIT for query: {query[:40]}...")
@@ -132,6 +136,10 @@ class HybridRetriever:
         # 2. Embed query (with LRU cache)
         with TimedBlock("embed_query"):
             dense_q, sparse_q = _cached_embed_query(self.embedding_adapter, processed_query)
+            if getattr(self.vector_store, "sparse_scoring", "tfidf") == "bm25":
+                # Same analyser the passages were indexed with (see RAGService.ingest_document).
+                from modules.rag.src.retrieval.lexical import query_terms
+                sparse_q = query_terms(query_text)
 
         # 3. Candidate retrieval (top 20 each)
         with TimedBlock("dense_search"):
