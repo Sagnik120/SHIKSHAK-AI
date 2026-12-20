@@ -17,6 +17,10 @@ os.environ["SMTP_USER"] = ""
 os.environ["SMTP_PASSWORD"] = ""
 os.environ["OTP_RESEND_COOLDOWN_SEC"] = "0"
 os.environ["SEED_DEFAULT_USERS"] = "false"
+# Guardrails load an embedding model and call an LLM judge: off for the
+# existing suites, on (with stub models) in the guardrail tests.
+os.environ.setdefault("GUARDRAILS_ENABLED", "false")
+os.environ.setdefault("RAG_TRANSLATE_QUERIES", "off")
 os.environ["WARM_GRADER"] = "false"  # the app starts per test; no background model loads
 
 from fastapi.testclient import TestClient  # noqa: E402

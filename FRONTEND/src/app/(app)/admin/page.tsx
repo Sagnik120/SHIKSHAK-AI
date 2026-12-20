@@ -1,11 +1,11 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { Activity, AlertTriangle, BookOpen, Brain, Clock, Cpu, Gauge, Hand, Mail, MailX, Radio, Server, ShieldAlert, Sparkles, Users, Video, X } from "lucide-react";
 import { api, ApiError } from "@/core/api";
-import type { AdminLearners } from "@/core/types";
+import type { AdminLearners, SafetyItem } from "@/core/types";
 import { useAuth } from "@/providers/auth";
 import { useI18n } from "@/providers/i18n";
 import type { MessageKey } from "@/core/i18n";
@@ -68,6 +68,7 @@ export default function AdminPage() {
           {tab === "overview" && <Overview />}
           {tab === "live" && <Live />}
           {tab === "escalations" && <Escalations />}
+          {tab === "safety" && <Safety />}
           {tab === "insights" && <Insights />}
           {tab === "quality" && <Quality />}
           {tab === "pipeline" && <Pipeline />}
@@ -273,6 +274,70 @@ function Escalations() {
         </div>
       )}
     </div>
+  );
+}
+
+const SAFETY_STATUSES = ["pending", "blocked", "flagged", "approved", "rejected", "all"] as const;
+
+function Safety() {
+  const { t, n } = useI18n();
+  const [status, setStatus] = useState<string>("pending");
+  const q = useQuery({ queryKey: ["admin", "safety", status], queryFn: () => api.admin.safety(status), refetchInterval: 10000 });
+  return (
+    <div>
+      <p className="text-sm text-ink-3">{t("admin.safety.sub")}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {SAFETY_STATUSES.map((s) => (
+          <button key={s} onClick={() => setStatus(s)} className={cn("rounded-full border px-3 py-1 text-sm", status === s ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2")}>
+            {s === "all" ? t("admin.all") : t(`admin.safety.${s}` as MessageKey)}{q.data?.counts?.[s] != null && q.data.counts[s] > 0 && <span className="ml-1.5 opacity-70">{n(q.data.counts[s])}</span>}
+          </button>
+        ))}
+      </div>
+      {!q.data ? <div className="mt-4"><Loading /></div> : q.data.items.length === 0 ? (
+        <Card className="mt-4 px-6 py-14 text-center text-ink-3">{t("admin.safety.none")}</Card>
+      ) : (
+        <div className="mt-4 space-y-3">{q.data.items.map((item) => <SafetyCard key={item.id} item={item} />)}</div>
+      )}
+    </div>
+  );
+}
+
+function SafetyCard({ item }: { item: SafetyItem }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [note, setNote] = useState("");
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => api.admin.safetyDecide(item.id, approve, note),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "safety"] }),
+  });
+  const urgent = item.action === "support";
+  const open = item.status === "pending" || item.status === "blocked" || item.status === "flagged";
+  return (
+    <Card className={cn("p-5", urgent && item.status === "pending" && "border-rose/40")}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-medium text-ink">{item.learner} <span className="text-sm font-normal text-ink-3">· {item.learner_email}</span></p>
+          <p className="text-sm text-ink-2">{t(`admin.safety.surface.${item.surface}` as MessageKey)}{item.created_at && <span className="text-ink-3"> · {relativeDays(item.created_at, "en")}</span>}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {urgent && <Badge tone="rose" dot>{t("admin.safety.urgent")}</Badge>}
+          {item.category && <Badge tone={item.severity === "critical" ? "rose" : "marigold"}>{item.category.replace(/_/g, " ")}</Badge>}
+          <Badge tone={item.status === "approved" ? "sage" : item.status === "pending" ? "marigold" : "neutral"}>{t(`admin.safety.${item.status}` as MessageKey)}</Badge>
+        </div>
+      </div>
+      <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-paper-2 p-3 text-sm text-ink">{item.text}</p>
+      {item.decision?.rationale && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-3"><ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium">{t("admin.safety.why")}:</span> {item.decision.rationale}{item.decision.layer ? ` (${item.decision.layer})` : ""}</span></p>
+      )}
+      {open && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("admin.safety.note")} className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-sky-400" />
+          <button disabled={decide.isPending} onClick={() => decide.mutate(true)} className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-paper-2 disabled:opacity-50">{t("admin.safety.allow")}</button>
+          <button disabled={decide.isPending} onClick={() => decide.mutate(false)} className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90 disabled:opacity-50">{t("admin.safety.keepOut")}</button>
+        </div>
+      )}
+      {item.reviewer_note && <p className="mt-2 text-xs text-ink-3">{item.reviewer_note}</p>}
+    </Card>
   );
 }
 

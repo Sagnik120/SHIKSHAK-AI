@@ -295,6 +295,21 @@ export interface AdminEscalations {
   }>;
   counts: Record<string, number>;
 }
+export interface SafetyItem {
+  id: string;
+  surface: "lesson_topic" | "document" | "learner_message" | "llm_output";
+  action: "block" | "review" | "support" | "allow_flagged";
+  status: "pending" | "blocked" | "flagged" | "approved" | "rejected";
+  category: string | null; severity: string | null; text: string;
+  decision: { layer?: string; probability?: number; rationale?: string; pii?: string[] };
+  lesson_id: string | null; document_id: string | null;
+  learner: string; learner_email: string; reviewer_note: string | null;
+  created_at: string | null; reviewed_at: string | null;
+}
+export interface AdminSafety {
+  items: SafetyItem[];
+  counts: Record<string, number>;
+}
 export interface AdminStaff {
   staff: Array<Pick<User, "id" | "full_name" | "email" | "avatar_color" | "avatar_url"> & { role: "admin" | "teacher"; created_at: string }>;
 }

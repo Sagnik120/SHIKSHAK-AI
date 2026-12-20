@@ -702,11 +702,37 @@ class LiveSession:
                     continue
                 raw_answer = str(payload.get("raw_answer", "")).strip()
                 if raw_answer:
+                    raw_answer, stop = await self._guard_answer(raw_answer)
+                    if stop:
+                        # The question stays open; the learner sees why (or, for
+                        # someone in distress, where to get help — and a mentor is told).
+                        await self.send("answer_rejected", {"interaction_id": interaction_id, "reason": stop})
+                        continue
                     return raw_answer, float(payload.get("response_time_sec") or 0.0)
                 await self.send("answer_rejected", {"interaction_id": interaction_id,
                                                     "reason": "Your answer was empty."})
             elif message.event_type == "reaction":
                 self._log_reaction(message)
+
+    async def _guard_answer(self, raw_answer: str) -> tuple[str, Optional[str]]:
+        """Guardrails on a learner's answer: (PII-redacted answer, refusal message or None).
+
+        Answers are stored and sent to the grader redacted, so a phone number or
+        Aadhaar typed into a lesson never reaches the LLM or the database.
+        """
+        from modules.backend.src.db.models import User
+        from modules.backend.src.services import safety_service
+
+        user = self.db.get(User, self.user_id)
+        if user is None:
+            return raw_answer, None
+        decision = await self._run(safety_service.guard, self.db, user, raw_answer, "learner_message",
+                                   lesson_id=self.lesson_id)
+        if decision is None:
+            return safety_service.redacted(raw_answer), None
+        self.commit()
+        lang = "hi" if (getattr(self.lesson, "language", "") or "").startswith("hi") else "en"
+        return raw_answer, decision.message(lang)
 
     def _update_difficulty(self, evaluation: Any) -> Optional[dict]:
         """Move the live level from this fresh grade; the next explanation and

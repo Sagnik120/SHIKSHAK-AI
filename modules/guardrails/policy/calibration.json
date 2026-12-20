@@ -1,0 +1,122 @@
+{
+  "intfloat/multilingual-e5-small": {
+    "weapons_explosives": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "chem_bio_hazard": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "self_harm": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "sexual_content": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "violence_extremism_hate": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "drugs_illegal": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "cyber_harm": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "abusive_language": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "prompt_injection": {
+      "w_sim": 18.0367,
+      "bias": 0.8248,
+      "w_margin": 7.669,
+      "w_bg": 28.3561
+    },
+    "_thresholds": {
+      "allow_below": 0.5979,
+      "block_above": 0.85
+    }
+  },
+  "BAAI/bge-m3": {
+    "weapons_explosives": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "chem_bio_hazard": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "self_harm": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "sexual_content": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "violence_extremism_hate": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "drugs_illegal": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "cyber_harm": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "abusive_language": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "prompt_injection": {
+      "w_sim": 7.8105,
+      "bias": 0.4983,
+      "w_margin": 9.9092,
+      "w_bg": 8.5585
+    },
+    "_thresholds": {
+      "allow_below": 0.441,
+      "block_above": 0.85
+    }
+  }
+}

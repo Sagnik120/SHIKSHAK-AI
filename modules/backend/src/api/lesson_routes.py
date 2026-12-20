@@ -61,6 +61,23 @@ def _owned_lesson(db: Session, lesson_id: str, user: User) -> Lesson:
     return lesson
 
 
+def _guard_or_stop(db: Session, user: User, text: str, surface: str, lang: str = "en", **where) -> str:
+    """Run the guardrails on learner text. Returns the PII-redacted text to use
+    from here on, or refuses the request with a learner-friendly message.
+
+    The review record is committed before refusing: an HTTPException rolls the
+    request's session back, and a moderator must still see what was stopped.
+    """
+    from modules.backend.src.services import safety_service
+
+    decision = safety_service.guard(db, user, text, surface, **where)
+    if decision is None:
+        return safety_service.redacted(text)
+    db.commit()
+    lang = "hi" if (lang or "").lower().startswith("hi") else "en"
+    raise HTTPException(status_code=409 if decision.action == "review" else 422, detail=decision.message(lang))
+
+
 def _owned_document(db: Session, document_id: str, user: User) -> Document:
     doc = db.get(Document, document_id)
     if not doc or doc.user_id != user.id:
@@ -158,6 +175,22 @@ async def upload_document(
         db.flush()
         raise HTTPException(status_code=503, detail=doc.error)
 
+    # Pre-check the content itself: every chunk, for harmful material and for
+    # instructions planted to steer the AI. A held file stays out of lessons
+    # until a moderator approves it.
+    from modules.backend.src.services import safety_service
+
+    chunk_texts = [c.text for c in (getattr(parsed, "chunks", []) or [])]
+    decision = await asyncio.get_running_loop().run_in_executor(
+        None, safety_service.check_document, chunk_texts, doc.id
+    )
+    if decision is not None and decision.action in safety_service.STOPPING:
+        safety_service.record(db, user, decision, safety_service._hash(decision.text), document_id=doc.id)
+        doc.status = "review" if decision.action == "review" else "rejected"
+        doc.error = decision.message("en")
+        db.commit()
+        raise HTTPException(status_code=409 if decision.action == "review" else 422, detail=doc.error)
+
     structure = getattr(parsed, "detected_structure", None)
     doc.status = "ready"
     doc.source_lang = getattr(parsed, "source_lang", None)
@@ -228,6 +261,9 @@ def create_lesson(
         raise HTTPException(
             status_code=422, detail="Provide a topic or choose an uploaded document."
         )
+    if topic:
+        # Pre-check: the topic is what the lesson is generated from.
+        topic = _guard_or_stop(db, user, topic, "lesson_topic", lang=payload.language)
 
     document = None
     if payload.document_id:

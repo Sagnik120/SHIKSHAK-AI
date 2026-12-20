@@ -389,6 +389,34 @@ class Escalation(Base):
     closed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
 
 
+class SafetyReview(Base):
+    """A guardrail decision a person should see: held for review, refused, or a
+    learner who may need support. Text is stored PII-redacted, never raw.
+
+    pending -> approved (allowed; becomes a safe example) | rejected (becomes an unsafe example)
+    blocked / support are recorded for audit; support items are urgent for mentors.
+    """
+
+    __tablename__ = "safety_reviews"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lesson_id: Mapped[Optional[str]] = mapped_column(ForeignKey("lessons.id", ondelete="SET NULL"), index=True)
+    document_id: Mapped[Optional[str]] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    surface: Mapped[str] = mapped_column(String(30), nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
+    category: Mapped[Optional[str]] = mapped_column(String(40))
+    severity: Mapped[Optional[str]] = mapped_column(String(20))
+    text_redacted: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    text_hash: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    decision_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    reviewer_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reviewer_note: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+
+
 class PracticeAttempt(Base):
     """A revision answer. Never touches the lesson's score, progress or history."""
 

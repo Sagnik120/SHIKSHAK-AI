@@ -2,11 +2,11 @@ import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'r
 import { ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, BookOpen, Clock, Cpu, Gauge, Hand, Mail, MailX, Radio, Server, ShieldAlert, Users, Video, X } from 'lucide-react-native';
 import { api, ApiError } from '@/core/api';
 import type { MessageKey } from '@/core/i18n';
-import type { AdminLearners } from '@/core/types';
+import type { AdminLearners, SafetyItem } from '@/core/types';
 import { useAuth } from '@/providers/auth';
 import { useI18n } from '@/providers/i18n';
 import { COLORS, SHADOW, color } from '@/theme/tokens';
@@ -20,12 +20,13 @@ import { Legend, TimeChart } from '@/components/charts/charts';
 import { Page } from '@/components/layout/page';
 import { LessonRow } from '@/components/lesson/lesson-row';
 import { CountUp, EASE_OUT, Ping, ProgressBar, Pulse, Reveal } from '@/components/motion';
-import type { IconType } from '@/components/ui/button';
+import { Button, type IconType } from '@/components/ui/button';
 import { GlassSearch } from '@/components/ui/glass-search';
 import { Drawer } from '@/components/ui/overlay';
 import { Press } from '@/components/ui/press';
-import { Badge, Card, Skeleton, SlidingPill } from '@/components/ui/primitives';
+import { Badge, Card, Input, Skeleton, SlidingPill } from '@/components/ui/primitives';
 import { Txt } from '@/components/ui/text';
+import { toast } from '@/components/ui/toast';
 
 type Tab = StaffTab;
 type Tint = 'sky' | 'sage' | 'marigold' | 'rose';
@@ -117,6 +118,7 @@ export default function AdminPage() {
         {tab === 'overview' && <Overview />}
         {tab === 'live' && <Live />}
         {tab === 'escalations' && <Escalations />}
+        {tab === 'safety' && <Safety />}
         {tab === 'insights' && <Insights />}
         {tab === 'quality' && <Quality />}
         {tab === 'pipeline' && <Pipeline />}
@@ -300,6 +302,83 @@ function Live() {
         </Reveal>
       ))}
     </View>
+  );
+}
+
+const SAFETY_STATUSES = ['pending', 'blocked', 'flagged', 'approved', 'rejected', 'all'] as const;
+
+function Safety() {
+  const { t, n } = useI18n();
+  const [status, setStatus] = useState<string>('pending');
+  const q = useQuery({ queryKey: ['admin', 'safety', status], queryFn: () => api.admin.safety(status), refetchInterval: 10000 });
+  return (
+    <View>
+      <Txt style={tw('text-sm text-ink-3')}>{t('admin.safety.sub')}</Txt>
+      <View style={tw('mt-4 flex-row flex-wrap gap-2')}>
+        {SAFETY_STATUSES.map((s) => {
+          const count = q.data?.counts?.[s];
+          return (
+            <Chip key={s} active={status === s} onPress={() => setStatus(s)} testID={`safety-${s}`}>
+              <Txt style={[tw('text-sm'), { color: status === s ? COLORS.white : COLORS['ink-2'] }]}>
+                {s === 'all' ? t('admin.all') : t(`admin.safety.${s}` as MessageKey)}{count != null && count > 0 ? <Txt style={{ opacity: 0.7 }}>  {n(count)}</Txt> : null}
+              </Txt>
+            </Chip>
+          );
+        })}
+      </View>
+      {!q.data ? <View style={tw('mt-4')}><Loading /></View> : q.data.items.length === 0 ? (
+        <Card style={tw('mt-4 px-6 py-14')}><Txt style={tw('text-center text-ink-3')} testID="safety-none">{t('admin.safety.none')}</Txt></Card>
+      ) : (
+        <View style={tw('mt-4 gap-3')}>{q.data.items.map((item) => <SafetyCard key={item.id} item={item} />)}</View>
+      )}
+    </View>
+  );
+}
+
+function SafetyCard({ item }: { item: SafetyItem }) {
+  const { t, lang } = useI18n();
+  const qc = useQueryClient();
+  const [note, setNote] = useState('');
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => api.admin.safetyDecide(item.id, approve, note),
+    onSuccess: () => { haptic.success(); toast.success(t('admin.safety.decided')); void qc.invalidateQueries({ queryKey: ['admin', 'safety'] }); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const urgent = item.action === 'support';
+  const open = item.status === 'pending' || item.status === 'blocked' || item.status === 'flagged';
+  return (
+    <Card style={[tw('p-5'), urgent && item.status === 'pending' ? { borderColor: color('rose', 0.4) } : null]} testID={`safety-item-${item.id}`}>
+      <View style={tw('gap-3')}>
+        <View>
+          <Txt style={tw('font-medium text-ink')}>{item.learner} <Txt style={tw('text-sm font-normal text-ink-3')}>· {item.learner_email}</Txt></Txt>
+          <Txt style={tw('text-sm text-ink-2')}>
+            {t(`admin.safety.surface.${item.surface}` as MessageKey)}{item.created_at ? <Txt style={tw('text-ink-3')}> · {relativeDays(item.created_at, lang)}</Txt> : null}
+          </Txt>
+        </View>
+        <View style={tw('flex-row flex-wrap items-center gap-2')}>
+          {urgent ? <Badge tone="rose" dot>{t('admin.safety.urgent')}</Badge> : null}
+          {item.category ? <Badge tone={item.severity === 'critical' ? 'rose' : 'marigold'}>{item.category.replace(/_/g, ' ')}</Badge> : null}
+          <Badge tone={item.status === 'approved' ? 'sage' : item.status === 'pending' ? 'marigold' : 'neutral'}>{t(`admin.safety.${item.status}` as MessageKey)}</Badge>
+        </View>
+      </View>
+      <View style={tw('mt-3 rounded-2xl bg-paper-2 p-3')}><Txt style={tw('text-sm text-ink')}>{item.text}</Txt></View>
+      {item.decision?.rationale ? (
+        <View style={tw('mt-2 flex-row items-start gap-1.5')}>
+          <ShieldAlert size={14} color={COLORS['ink-3']} style={{ marginTop: 2 }} />
+          <Txt style={tw('flex-1 text-xs text-ink-3')}><Txt style={tw('font-medium text-ink-3')}>{t('admin.safety.why')}:</Txt> {item.decision.rationale}{item.decision.layer ? ` (${item.decision.layer})` : ''}</Txt>
+        </View>
+      ) : null}
+      {open ? (
+        <View style={tw('mt-4 gap-2')}>
+          <Input value={note} onChangeText={setNote} placeholder={t('admin.safety.note')} testID={`safety-note-${item.id}`} />
+          <View style={tw('flex-row gap-2')}>
+            <Button variant="outline" style={tw('flex-1')} status={decide.isPending ? 'loading' : 'idle'} onPress={() => decide.mutate(true)} testID={`safety-allow-${item.id}`}>{t('admin.safety.allow')}</Button>
+            <Button variant="ink" style={tw('flex-1')} status={decide.isPending ? 'loading' : 'idle'} onPress={() => decide.mutate(false)} testID={`safety-keep-${item.id}`}>{t('admin.safety.keepOut')}</Button>
+          </View>
+        </View>
+      ) : null}
+      {item.reviewer_note ? <Txt style={tw('mt-2 text-xs text-ink-3')}>{item.reviewer_note}</Txt> : null}
+    </Card>
   );
 }
 

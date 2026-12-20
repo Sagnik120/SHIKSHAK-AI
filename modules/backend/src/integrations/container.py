@@ -160,8 +160,28 @@ class RAGClient:
         }
 
 
+def _register_safety_hooks() -> None:
+    """Every agent call: redact personal information before the prompt leaves the
+    server, and check generated content before a learner sees it."""
+    from modules.ai_agent_orchestration.src.agents.base import set_safety_hooks
+    from modules.guardrails.src import pii
+    from modules.guardrails.src.engine import get_engine
+
+    engine = get_engine()
+    if not engine.enabled:
+        logger.info("Guardrails disabled (GUARDRAILS_ENABLED=false)")
+        return
+
+    def output_guard(text: str):
+        decision = engine.check(text, "llm_output")
+        return None if decision.allowed else f"{decision.action}:{decision.category}"
+
+    set_safety_hooks(input_redactor=lambda text: pii.redact(text)[0], output_guard=output_guard)
+
+
 def get_services() -> dict[str, Any]:
     llm_adapter = get_llm_adapter()
+    _register_safety_hooks()
 
     ml_core_service = MLCoreService(llm_adapter=llm_adapter)
     avatar_voice_service = AvatarVoiceService()

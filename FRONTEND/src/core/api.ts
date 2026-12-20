@@ -8,7 +8,7 @@
 import type {
   Dashboard, Lesson, LessonDetail, LessonList, PracticeSet, PracticeResult, User, TokenResponse,
   DocumentInfo, AdminOverview, AdminLive, AdminEscalations, AdminInsights, AdminQuality,
-  AdminPipeline, AdminLearners, AdminLearnerDetail, AdminStaff, Analytics, SavedNote, Journey,
+  AdminPipeline, AdminLearners, AdminLearnerDetail, AdminStaff, AdminSafety, SafetyItem, Analytics, SavedNote, Journey,
   SkillConcept, SkillMap, Placement, PlacementAnswer, PlacementStep, WhyEntry, ReviewDue, ReviewSet, ReviewResult,
 } from "./types";
 
@@ -326,6 +326,9 @@ export const api = {
     learners: (q = "") => request<AdminLearners>(`/admin/learners${q ? `?q=${enc(q)}` : ""}`),
     staff: (q = "") => request<AdminStaff>(`/admin/staff${q ? `?q=${enc(q)}` : ""}`),
     learner: (id: string) => request<AdminLearnerDetail>(`/admin/learners/${enc(id)}`),
+    safety: (status = "pending") => request<AdminSafety>(`/admin/safety?status=${enc(status)}`),
+    safetyDecide: (id: string, approve: boolean, note = "") =>
+      request<SafetyItem>(`/admin/safety/${enc(id)}`, { method: "POST", body: { approve, note } }),
   },
 };
 

@@ -11,15 +11,16 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from modules.backend.src.db.base import get_db
 from modules.backend.src.db.models import (
-    Escalation, Interaction, Lesson, LessonEvent, LessonNodeRow, PracticeAttempt, User,
+    Escalation, Interaction, Lesson, LessonEvent, LessonNodeRow, PracticeAttempt, SafetyReview, User,
 )
 from modules.backend.src.deps import get_current_user
-from modules.backend.src.services import escalation_service, lesson_service
+from modules.backend.src.services import escalation_service, lesson_service, safety_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 STARTED_AT = time.time()
@@ -214,6 +215,56 @@ def escalations(
         "all": sum(raw.values()),
     }
     return {"escalations": items, "counts": counts}
+
+
+# --------------------------------------------------------------------------
+# Safety review (human in the loop for the guardrails)
+# --------------------------------------------------------------------------
+
+class SafetyDecision(BaseModel):
+    approve: bool
+    note: str = Field(default="", max_length=1000)
+    # A reviewer may correct the category the guardrail guessed.
+    category: Optional[str] = Field(default=None, max_length=40)
+
+
+@router.get("/safety")
+def safety_queue(
+    status: Optional[str] = Query(default="pending"),
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db, scope="function"),
+):
+    """What the guardrails held, refused or flagged. Learners who may need
+    support come first; text is PII-redacted."""
+    query = select(SafetyReview)
+    if status and status != "all":
+        query = query.where(SafetyReview.status == status)
+    rows = db.scalars(query.order_by(SafetyReview.created_at.desc()).limit(200)).all()
+    rows = sorted(rows, key=lambda r: r.action != "support")  # stable: urgent first, then newest
+    items = [safety_service.as_dict(r, db.get(User, r.user_id)) for r in rows]
+    counts = dict(db.execute(select(SafetyReview.status, func.count()).group_by(SafetyReview.status)).all())
+    urgent = db.scalar(select(func.count()).select_from(SafetyReview).where(
+        SafetyReview.action == "support", SafetyReview.status == "pending")) or 0
+    return {"items": items, "counts": {**counts, "urgent": urgent}}
+
+
+@router.post("/safety/{review_id}")
+def safety_decide(
+    review_id: str,
+    payload: SafetyDecision,
+    reviewer: User = Depends(require_admin),
+    db: Session = Depends(get_db, scope="function"),
+):
+    row = db.get(SafetyReview, review_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Review item not found.")
+    if row.status in ("approved", "rejected"):
+        raise HTTPException(status_code=409, detail="This item has already been reviewed.")
+    from modules.guardrails.src.policy import load_policy
+    if payload.category and payload.category not in load_policy().by_id():
+        raise HTTPException(status_code=422, detail="Unknown policy category.")
+    safety_service.decide(db, row, reviewer, payload.approve, payload.note, payload.category)
+    return safety_service.as_dict(row, db.get(User, row.user_id))
 
 
 @router.get("/insights")
