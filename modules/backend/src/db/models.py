@@ -13,10 +13,16 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.backend.src.db.base import Base, UTCDateTime
+
+
+# JSONB on PostgreSQL (binary, indexable), plain JSON text on SQLite.
+JSONType = JSON().with_variant(JSONB(), "postgresql")
 
 
 def _uuid() -> str:
@@ -56,10 +62,10 @@ class User(Base, TimestampMixin):
     # Learning goal on the AI skill map: a concept id, "__all__" or "__track_<id>".
     skill_goal_id: Mapped[Optional[str]] = mapped_column(String(80))
     # Placement check result: {"known": [concept ids], "difficulty": 1-5, "at": iso}.
-    placement_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    placement_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     # Spaced review: {concept_id: {"interval": days, "last": iso, "due": iso, "lapsed": iso|None,
     #                 "pending": [question dicts] | None, "answers": {qid: bool}}}
-    review_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    review_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     preferred_style: Mapped[Optional[str]] = mapped_column(String(40), default="visual")
     default_time_budget_min: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
 
@@ -181,8 +187,8 @@ class Document(Base, TimestampMixin):
     error: Mapped[Optional[str]] = mapped_column(Text)
     source_lang: Mapped[Optional[str]] = mapped_column(String(10))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    chapters: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    key_terms: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    chapters: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    key_terms: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="documents")
 
@@ -212,10 +218,10 @@ class Lesson(Base, TimestampMixin):
     # Live difficulty (1-5) and how it moved: {"streak": n, "log": [{from,to,reason,at}]}.
     # Null on lessons created before the feature; set on the first graded answer.
     difficulty: Mapped[Optional[int]] = mapped_column(Integer)
-    difficulty_state: Mapped[Optional[dict]] = mapped_column(JSON)
+    difficulty_state: Mapped[Optional[dict]] = mapped_column(JSONType)
     # Practice Lab: fresh questions generated for the weakest concepts.
     # {"items": [{id, node_id, concept, question_text, type, options, expected_concept, difficulty}], "at": iso}
-    practice_extra: Mapped[Optional[dict]] = mapped_column(JSON)
+    practice_extra: Mapped[Optional[dict]] = mapped_column(JSONType)
 
     level: Mapped[str] = mapped_column(String(20), default="beginner", nullable=False)
     language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
@@ -223,7 +229,7 @@ class Lesson(Base, TimestampMixin):
     style: Mapped[Optional[str]] = mapped_column(String(40))
 
     plan_lesson_id: Mapped[Optional[str]] = mapped_column(String(120))
-    plan_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    plan_json: Mapped[Optional[dict]] = mapped_column(JSONType)
 
     status: Mapped[str] = mapped_column(String(20), default="created", nullable=False)
     # created | planned | in_progress | completed | escalated (paused for a mentor) | abandoned
@@ -238,7 +244,7 @@ class Lesson(Base, TimestampMixin):
     history_reset_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
     # "Learn this again" on a skipped concept: where to go back to afterwards.
     # {"node_id", "return_index", "return_status", "return_fsm"}
-    resume_point: Mapped[Optional[dict]] = mapped_column(JSON)
+    resume_point: Mapped[Optional[dict]] = mapped_column(JSONType)
 
     user: Mapped["User"] = relationship(back_populates="lessons")
     document: Mapped[Optional["Document"]] = relationship(lazy="joined")
@@ -255,7 +261,11 @@ class Lesson(Base, TimestampMixin):
         back_populates="lesson", cascade="all, delete-orphan"
     )
 
-    __table_args__ = (Index("ix_lesson_user_status", "user_id", "status"),)
+    __table_args__ = (
+        Index("ix_lesson_user_status", "user_id", "status"),
+        # The lesson list is ordered by recency per user.
+        Index("ix_lesson_user_updated", "user_id", "updated_at"),
+    )
 
 
 class LessonNodeRow(Base, TimestampMixin):
@@ -287,16 +297,16 @@ class LessonNodeRow(Base, TimestampMixin):
     video_path: Mapped[Optional[str]] = mapped_column(String(600))
     captions_url: Mapped[Optional[str]] = mapped_column(String(600))
     duration_sec: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    citation_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    citation_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     # {"key_points": [...], "example": "..."} as returned by the Explainer, so
     # the notes survive a reload and can be downloaded after the lesson.
-    notes_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    notes_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     # The segment's visual spec, so a reconnect can re-render the SAME script
     # without asking the LLM for a new one.
-    visual_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    visual_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     # Mid-video questions for the current video: {"issued_at": iso,
     # "items": [{"index", "word", "at_sec", "question": {InteractionEvent}}]}
-    checkpoints_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    checkpoints_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     # How the concept was finished beyond its status: "after help" (mastered
     # after a mentor pause), "needs review" (skipped), "after review" (mastered
     # on a later relearn).
@@ -323,7 +333,7 @@ class Interaction(Base):
 
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
     question_type: Mapped[str] = mapped_column(String(40), nullable=False)
-    options: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    options: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
     expected_concept: Mapped[str] = mapped_column(Text, default="", nullable=False)
     # Which mid-video checkpoint of the node's current video this question is.
     checkpoint_index: Mapped[Optional[int]] = mapped_column(Integer)
@@ -344,6 +354,12 @@ class Interaction(Base):
 
     lesson: Mapped["Lesson"] = relationship(back_populates="interactions")
 
+    __table_args__ = (
+        # failure_count / latest_interaction / pending_interaction all filter
+        # on (lesson_id, node_id) and sort by asked_at.
+        Index("ix_interactions_lesson_node_asked", "lesson_id", "node_id", "asked_at"),
+    )
+
 
 class ReportRow(Base):
     __tablename__ = "reports"
@@ -355,9 +371,9 @@ class ReportRow(Base):
     user_id: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
 
     score_pct: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    strong_areas: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    weak_areas: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    recommended_next: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    strong_areas: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    weak_areas: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    recommended_next: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
     narrative_feedback: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
@@ -410,7 +426,7 @@ class SafetyReview(Base):
     severity: Mapped[Optional[str]] = mapped_column(String(20))
     text_redacted: Mapped[str] = mapped_column(Text, default="", nullable=False)
     text_hash: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
-    decision_json: Mapped[Optional[dict]] = mapped_column(JSON)
+    decision_json: Mapped[Optional[dict]] = mapped_column(JSONType)
     reviewer_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewer_note: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
@@ -445,10 +461,18 @@ class LessonEvent(Base):
     )
     event_type: Mapped[str] = mapped_column(String(50), nullable=False)
     node_id: Mapped[Optional[str]] = mapped_column(String(80))
-    payload: Mapped[Optional[dict]] = mapped_column(JSON)
+    payload: Mapped[Optional[dict]] = mapped_column(JSONType)
     occurred_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False, index=True)
 
     lesson: Mapped["Lesson"] = relationship(back_populates="events")
+
+    __table_args__ = (
+        # Keyset pagination of a lesson's timeline:
+        #   WHERE lesson_id = :l AND (occurred_at, id) < (:t, :i)
+        #   ORDER BY occurred_at DESC, id DESC LIMIT :n
+        # is a single index range scan, whatever the page depth.
+        Index("ix_lesson_events_keyset", "lesson_id", "occurred_at", "id"),
+    )
 
 
 class LearnerProfileRow(Base, TimestampMixin):
@@ -459,10 +483,10 @@ class LearnerProfileRow(Base, TimestampMixin):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    strong_concepts: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    weak_concepts: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    current_learning_path: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-    misconception_counts: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    strong_concepts: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    weak_concepts: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    current_learning_path: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    misconception_counts: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
 
     lessons_started: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     lessons_completed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -475,3 +499,110 @@ class LearnerProfileRow(Base, TimestampMixin):
     last_active_date: Mapped[Optional[str]] = mapped_column(String(10))
 
     user: Mapped["User"] = relationship(back_populates="profile")
+
+
+# --------------------------------------------------------------------------
+# Production plumbing: durable render jobs, idempotency keys, outbox
+# --------------------------------------------------------------------------
+
+RENDER_ACTIVE_STATUSES = ("queued", "running")
+
+
+class RenderJob(Base, TimestampMixin):
+    """A lesson-video render, executed by a worker with retries and a lease.
+
+    queued -> running(tts|avatar|mux) -> succeeded | failed (retry scheduled) -> dead (DLQ)
+    A worker that dies mid-job stops renewing ``lease_expires_at``; the job is
+    then claimable again, so execution is at-least-once and every stage writes
+    to a path keyed by (job_id, stage) so a retry overwrites, never duplicates.
+    """
+
+    __tablename__ = "render_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    # Null only for ad-hoc renders (scripts, diagnostics) outside a lesson.
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    lesson_id: Mapped[Optional[str]] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    node_id: Mapped[str] = mapped_column(String(80), nullable=False)
+
+    status: Mapped[str] = mapped_column(String(20), default="queued", nullable=False)
+    stage: Mapped[str] = mapped_column(String(20), default="queued", nullable=False)
+    progress_pct: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    run_after: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    lease_owner: Mapped[Optional[str]] = mapped_column(String(80))
+    lease_expires_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+
+    # Set when the job was created through an Idempotency-Key request.
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(255))
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
+    result: Mapped[Optional[dict]] = mapped_column(JSONType)
+    degraded: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    error_code: Mapped[Optional[str]] = mapped_column(String(60))
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    started_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+
+    __table_args__ = (
+        # The worker's claim query and the ops dashboard only ever look at the
+        # handful of live jobs; a partial index keeps that O(live), not O(all).
+        Index(
+            "ix_render_jobs_active",
+            "status",
+            "run_after",
+            postgresql_where=text("status IN ('queued', 'running')"),
+            sqlite_where=text("status IN ('queued', 'running')"),
+        ),
+        Index("ix_render_jobs_lesson_node", "lesson_id", "node_id", "created_at"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_render_jobs_idempotency"),
+    )
+
+
+class IdempotencyKey(Base):
+    """Stored outcome of a POST made with an ``Idempotency-Key`` header.
+
+    The (user_id, key) primary key is the arbiter: two concurrent requests race
+    on the INSERT and exactly one wins, even with Redis down.
+    """
+
+    __tablename__ = "idempotency_keys"
+
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    endpoint: Mapped[str] = mapped_column(String(200), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="in_progress", nullable=False)
+    response_code: Mapped[Optional[int]] = mapped_column(Integer)
+    response_body: Mapped[Optional[dict]] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+
+class OutboxEvent(Base):
+    """Transactional outbox: written in the SAME transaction as the state
+    change it describes, then relayed to the event stream. "State changed" and
+    "event recorded" can therefore never disagree (no dual write)."""
+
+    __tablename__ = "outbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    topic: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    published_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    __table_args__ = (
+        # The relay polls "oldest unpublished first"; published rows (the vast
+        # majority) are not in this index at all.
+        Index(
+            "ix_outbox_unpublished",
+            "id",
+            postgresql_where=text("published_at IS NULL"),
+            sqlite_where=text("published_at IS NULL"),
+        ),
+    )
+

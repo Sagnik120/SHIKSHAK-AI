@@ -1,4 +1,4 @@
-"""SQLite engine, session factory, and schema bootstrap for Shikshak AI."""
+"""Database engine (PostgreSQL or SQLite), session factory, and schema bootstrap."""
 import logging
 import os
 from pathlib import Path
@@ -24,9 +24,17 @@ class UTCDateTime(TypeDecorator):
     impl = DateTime
     cache_ok = True
 
+    def load_dialect_impl(self, dialect):
+        # PostgreSQL has a real timestamptz: store aware UTC there.
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(DateTime(timezone=True))
+        return dialect.type_descriptor(DateTime())
+
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
+        if dialect.name == "postgresql":
+            return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
         if value.tzinfo is None:
             # Treat a naive value as UTC; everything here is produced by utcnow().
             return value
@@ -35,7 +43,7 @@ class UTCDateTime(TypeDecorator):
     def process_result_value(self, value, dialect):
         if value is None:
             return None
-        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 class Base(DeclarativeBase):
@@ -43,43 +51,78 @@ class Base(DeclarativeBase):
     pass
 
 
-def _resolve_sqlite_path() -> Path:
-    """Resolve the on-disk SQLite file, creating its parent directory."""
-    raw = settings.database_url
+def _normalise_url(raw: str) -> str:
+    """Resolve the configured DATABASE_URL into a SQLAlchemy URL.
+
+    * ``sqlite:///relative/path.db`` is resolved against the project root and
+      its parent directory created (local development, tests, demo hosts).
+    * ``postgres://`` / ``postgresql://`` (as handed out by Neon, Render,
+      Supabase, Heroku...) is pinned to the psycopg 3 driver.
+    """
+    raw = (raw or "").strip()
     if raw.startswith("sqlite:///"):
         rel = raw[len("sqlite:///") :]
+        if rel == ":memory:":
+            return raw
         path = Path(rel)
         if not path.is_absolute():
             path = settings.project_root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        return path
-    raise ValueError(f"Only sqlite:/// URLs are supported, got {raw!r}")
+        return f"sqlite:///{path}"
+    for prefix in ("postgres://", "postgresql://", "postgresql+psycopg2://"):
+        if raw.startswith(prefix):
+            return "postgresql+psycopg://" + raw[len(prefix) :]
+    if raw.startswith("postgresql+psycopg://"):
+        return raw
+    raise ValueError(
+        f"Unsupported DATABASE_URL {raw!r}: use sqlite:///path.db or postgresql://user:pass@host/db"
+    )
 
 
-DB_PATH = _resolve_sqlite_path()
-DATABASE_URL = f"sqlite:///{DB_PATH}"
+DATABASE_URL = _normalise_url(settings.database_url)
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
+IS_POSTGRES = DATABASE_URL.startswith("postgresql")
+# Kept for scripts that still want the SQLite file path (None on Postgres).
+DB_PATH = Path(DATABASE_URL[len("sqlite:///") :]) if IS_SQLITE else None
+
+
+def _engine_kwargs() -> dict:
+    if IS_SQLITE:
+        return {"connect_args": {"check_same_thread": False, "timeout": 30}}
+    # One pool per API process. pool_size + max_overflow must stay below the
+    # server's max_connections divided by the replica + worker count
+    # (Neon free tier: ~100 via the pooler).
+    return {
+        "pool_size": int(os.getenv("DB_POOL_SIZE", "10")),
+        "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "10")),
+        "pool_recycle": 1800,
+        "connect_args": {"application_name": os.getenv("DB_APP_NAME", "shikshak-api")},
+    }
+
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
     pool_pre_ping=True,
     echo=settings.sql_echo,
+    **_engine_kwargs(),
 )
 
 
-@event.listens_for(engine, "connect")
-def _configure_sqlite(dbapi_connection, _connection_record):
-    """Enable WAL + foreign keys on every new connection.
+if IS_SQLITE:
 
-    WAL lets the WebSocket teaching loop write progress while dashboard
-    reads happen concurrently, instead of hitting 'database is locked'.
-    """
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA synchronous=NORMAL")
-    cursor.execute("PRAGMA busy_timeout=30000")
-    cursor.close()
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite(dbapi_connection, _connection_record):
+        """Enable WAL + foreign keys on every new connection.
+
+        WAL lets the WebSocket teaching loop write progress while dashboard
+        reads happen concurrently, instead of hitting 'database is locked'.
+        """
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.close()
 
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False, expire_on_commit=False)
@@ -106,6 +149,8 @@ def _add_missing_columns() -> None:
     """
     from sqlalchemy import text
 
+    if not IS_SQLITE:
+        return  # PostgreSQL schemas are owned by Alembic migrations.
     with engine.begin() as conn:
         for table in Base.metadata.sorted_tables:
             existing = {
@@ -183,7 +228,11 @@ def init_db() -> None:
     """Create all tables and patch in new nullable columns. Safe to call repeatedly."""
     from modules.backend.src.db import models  # noqa: F401  (registers mappers)
 
-    Base.metadata.create_all(bind=engine)
-    _add_missing_columns()
+    if IS_POSTGRES and os.getenv("DB_AUTO_CREATE", "true").strip().lower() in ("0", "false", "no"):
+        # Production Postgres: `alembic upgrade head` owns the schema.
+        pass
+    else:
+        Base.metadata.create_all(bind=engine)
+        _add_missing_columns()
     _seed_default_users()
 

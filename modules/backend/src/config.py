@@ -87,7 +87,7 @@ class Settings:
     # --- Auth / tokens ---
     secret_key: str = _resolve_secret()
     jwt_algorithm: str = "HS256"
-    access_token_ttl_min: int = _int("ACCESS_TOKEN_TTL_MIN", 30)
+    access_token_ttl_min: int = _int("ACCESS_TOKEN_TTL_MIN", 15)
     refresh_token_ttl_days: int = _int("REFRESH_TOKEN_TTL_DAYS", 30)
     ws_ticket_ttl_sec: int = _int("WS_TICKET_TTL_SEC", 120)
 
@@ -145,6 +145,31 @@ class Settings:
     # pedagogical graph through LangGraph. Parity is covered by
     # modules/ai_agent_orchestration/tests/integration/test_langgraph_parity.py.
     orchestration_runtime: str = os.getenv("ORCHESTRATION_RUNTIME", "fsm").strip().lower()
+
+    # --- Infrastructure (all optional: every one degrades to an in-process
+    # fallback so a laptop or a single free-tier box still runs) ---
+    # Redis powers the shared cache, rate limits and the cross-replica event
+    # stream. Unset -> in-process equivalents (fine for ONE replica).
+    redis_url: str = os.getenv("REDIS_URL", "").strip()
+    # Durable render queue: "durable" (DB-backed jobs with retries, DLQ and
+    # leases) or "inprocess" (the original thread pool; no retries).
+    render_queue_mode: str = os.getenv("RENDER_QUEUE", "durable").strip().lower()
+    # Run render workers inside the API process (single-box deploys). Set to
+    # false when `python -m modules.backend.src.workers.render_worker` runs separately.
+    render_worker_inprocess: bool = _bool("RENDER_WORKER_INPROCESS", True)
+    render_max_attempts: int = _int("RENDER_MAX_ATTEMPTS", 3)
+    render_lease_sec: int = _int("RENDER_LEASE_SEC", 120)
+    # Run the outbox -> event-stream relay inside the API process.
+    outbox_relay_inprocess: bool = _bool("OUTBOX_RELAY_INPROCESS", True)
+    event_stream_maxlen: int = _int("EVENT_STREAM_MAXLEN", 1000)
+    ws_heartbeat_sec: int = _int("WS_HEARTBEAT_SEC", 20)
+    idempotency_ttl_hours: int = _int("IDEMPOTENCY_TTL_HOURS", 24)
+    # Per-user token bucket on LLM-backed endpoints (protects the free quota).
+    llm_rate_capacity: int = _int("LLM_RATE_CAPACITY", 10)
+    llm_rate_refill_per_min: int = _int("LLM_RATE_REFILL_PER_MIN", 6)
+    cache_default_ttl_sec: int = _int("CACHE_DEFAULT_TTL_SEC", 300)
+    # Demo mode: never call a paid/quota'd LLM even if a key is configured.
+    demo_mode: bool = _bool("DEMO_MODE", False)
 
     # --- Uploads ---
     max_upload_bytes: int = _int("MAX_UPLOAD_MB", 25) * 1024 * 1024
