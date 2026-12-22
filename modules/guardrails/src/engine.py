@@ -7,6 +7,9 @@
 Cascade, cheapest first:
   1. canonicalise (defeats b0mb / b.o.m.b / zero-width / look-alike letters)
   2. PII recognizers  -> redact before anything leaves the server
+  2b. deterministic rules (rules.py, sub-ms): prompt injection, secret / other
+     users' data extraction, oversized input; on model output, leaked secrets
+     (API keys, DB URLs, JWTs). A hit is decisive; no model is consulted.
   3. semantic policy classifier (RAG embedder, ~ms)  -> most traffic stops here
   4. LLM judge, only in the uncertain band, and to confirm hard blocks of the
      most severe categories (an educational false positive goes to a human
@@ -28,7 +31,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from modules.guardrails.src import pii
+from modules.guardrails.src import pii, rules
 from modules.guardrails.src.llm_judge import LLMJudge, Verdict
 from modules.guardrails.src.normalize import canonical
 from modules.guardrails.src.policy import SEVERITY_RANK, load_policy
@@ -76,7 +79,7 @@ class Decision:
     category: Optional[str] = None
     severity: Optional[str] = None
     probability: float = 0.0           # semantic probability for the deciding category
-    layer: str = "semantic"            # which layer decided: semantic | llm_judge | fallback | disabled
+    layer: str = "semantic"            # which layer decided: rules | semantic | llm_judge | fallback | disabled
     rationale: str = ""
     pii: List[str] = field(default_factory=list)          # kinds found, never values
     pii_map: Dict[str, str] = field(default_factory=dict, repr=False)
@@ -109,6 +112,8 @@ class GuardrailEngine:
         # open = allow but flag for audit (keeps an offline install usable),
         # closed = hold everything for human review.
         self.fail_closed = os.getenv("GUARDRAILS_FAIL_MODE", "open").lower() == "closed"
+        # Layer 1 (deterministic rules); switchable only so evaluations can measure what it adds.
+        self.rules_enabled = os.getenv("GUARDRAILS_RULES_ENABLED", "true").lower() not in ("0", "false", "no", "off")
         self._cache: "OrderedDict[str, Decision]" = OrderedDict()
         self._cache_size = cache_size
 
@@ -129,12 +134,25 @@ class GuardrailEngine:
             self._cache.move_to_end(key)
             return Decision(**{**cached.__dict__, "text": redacted, "pii": kinds, "pii_map": mapping, "latency_ms": 0.0})
 
-        decision = self._decide(redacted, surface)
+        hit = self._rule_hit(text or "", surface)
+        if hit is not None:
+            # Layer 1 is decisive: no model needed for an unambiguous pattern.
+            action = "block" if surface in ("lesson_topic", "llm_output") or hit.rule == "too_long" \
+                else _ACTIONS.get(hit.category, {}).get(surface, "block")
+            decision = Decision(action, surface, rules.scrub_output(redacted), hit.category, "high", 1.0, "rules",
+                                f"rule:{hit.rule}")
+        else:
+            decision = self._decide(redacted, surface)
         decision.pii, decision.pii_map = kinds, mapping
         decision.latency_ms = (time.perf_counter() - t0) * 1000
         self._remember(key, decision)
         self._trace(decision, session_id)
         return decision
+
+    def _rule_hit(self, text: str, surface: str) -> Optional["rules.RuleHit"]:
+        if not self.rules_enabled:
+            return None
+        return rules.check_output(text) if surface == "llm_output" else rules.check_input(text, surface)
 
     def check_document(self, chunks: List[str], session_id: Optional[str] = None, judge_top: int = 3) -> Decision:
         """Check an uploaded document chunk by chunk; the worst chunk decides.

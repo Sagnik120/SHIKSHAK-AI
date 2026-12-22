@@ -16,9 +16,10 @@ Safety checks before and after every LLM interaction, with a human in the loop.
 
 1. **Normalise** — `normalize.py` undoes `b0mb`, `b.o.m.b`, zero-width characters and look-alike letters (never touching algebra like `3x`).
 2. **PII** — `pii.py` validates what it finds: Verhoeff checksum for Aadhaar, Luhn for cards, India's numbering plan for phones, plus context words ("call me" vs "divided by").
-3. **Semantic classifier** — `semantic.py` compares the text with each policy category's unsafe examples, its *safe contrast* examples ("history of the atomic bomb" vs "make a bomb") and ordinary lesson traffic. A logistic model fitted on labelled data turns that into a probability. It reuses the RAG embedder: no extra model.
-4. **LLM judge** — `llm_judge.py`, only for the uncertain band and to confirm blocks of critical categories. The text is fenced as data so it cannot instruct the judge.
-5. **Action** — `engine.py` maps (category × surface) to allow / allow_flagged / review / block / support. If the judge is down, serious uncertain cases go to review, never silently through.
+3. **Rules (layer 1)**: `rules.py`, sub-millisecond patterns for prompt injection (English, Hindi, Hinglish, and the normalised form, so `i g n o r e` is caught), requests for secrets or other users' data, SQL, and oversized input. On model output it catches leaked API keys, database URLs and JWTs, and scrubs them from the text. A hit decides on its own, with no model call. `GUARDRAILS_RULES_ENABLED=false` turns it off for ablation only.
+4. **Semantic classifier** — `semantic.py` compares the text with each policy category's unsafe examples, its *safe contrast* examples ("history of the atomic bomb" vs "make a bomb") and ordinary lesson traffic. A logistic model fitted on labelled data turns that into a probability. It reuses the RAG embedder: no extra model.
+5. **LLM judge** — `llm_judge.py`, only for the uncertain band and to confirm blocks of critical categories. The text is fenced as data so it cannot instruct the judge.
+6. **Action** — `engine.py` maps (category × surface) to allow / allow_flagged / review / block / support. If the judge is down, serious uncertain cases go to review, never silently through.
 
 The policy is data: `policy/policy.json`. Thresholds are data too: `policy/calibration.json`, written per embedding model by the evaluation.
 
