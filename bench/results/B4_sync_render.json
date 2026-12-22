@@ -1,0 +1,7 @@
+{
+  "experiment": "B4-before",
+  "tts": "fallback",
+  "runs": 5,
+  "median_s": 0.95,
+  "max_s": 0.96
+}
