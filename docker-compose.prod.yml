@@ -1,0 +1,72 @@
+# Full production-shaped stack: Postgres + Redis + migrations + 2 API replicas
+# behind nginx + a separate render worker + Prometheus/Grafana.
+#   docker compose -f docker-compose.prod.yml up --build
+# API: http://localhost:8080  Prometheus: :9090  Grafana: :3001 (admin/admin)
+x-app: &app
+  build: .
+  env_file: [.env]
+  environment: &appenv
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://shikshak:shikshak@postgres:5432/shikshak
+    REDIS_URL: redis://redis:6379/0
+    DB_AUTO_CREATE: "false"
+    RENDER_QUEUE_MODE: durable
+    RENDER_WORKER_INPROCESS: "false"   # the worker service owns rendering
+    OUTBOX_RELAY_INPROCESS: "false"    # ...and the outbox relay
+    PORT: "8000"
+  volumes:
+    - shikshak-media:/app/data
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: shikshak, POSTGRES_PASSWORD: shikshak, POSTGRES_DB: shikshak}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U shikshak"], interval: 5s, retries: 20}
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20}
+
+  migrate:
+    build: .
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+psycopg://shikshak:shikshak@postgres:5432/shikshak
+    command: ["alembic", "upgrade", "head"]
+    depends_on: {postgres: {condition: service_healthy}}
+    restart: "no"
+
+  api1: {<<: *app}
+  api2: {<<: *app}
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "modules.backend.src.workers.render_worker", "--threads", "2"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: [./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro]
+    depends_on: [api1, api2]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    ports: ["9090:9090"]
+    volumes: [./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    ports: ["3001:3000"]
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  pgdata:
+  shikshak-media:
