@@ -86,3 +86,8 @@ CLAUDE.md
 # Personal portfolio write-up
 My_porfolio.md
 My_porfolio/
+
+# Benchmarks: local embedded Postgres data and the generated fixture
+bench/.pgdata/  # (unused: data now lives in ~/.shikshak_bench_pgdata)
+bench/.fixture.json
+bench/results/raw/
