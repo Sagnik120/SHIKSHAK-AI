@@ -89,7 +89,7 @@ export const tokens = {
 // invalidate one another's rotated token.
 let refreshInFlight: Promise<string | null> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   const refreshToken = tokens.refresh;
   if (!refreshToken) return null;
