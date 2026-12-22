@@ -1,5 +1,7 @@
 # Benchmarks
 
+> **Measured results for all six experiments (k6, 3-run medians): [proof/BENCHMARK_RESULTS.md](proof/BENCHMARK_RESULTS.md).** This page covers how to reproduce them.
+
 Six experiments, each with a before/after variant. Every number below came
 from a run on this repo. Rows marked *to run* are not measured yet: run them
 with the commands given and paste the medians in. Do not put a number on a
