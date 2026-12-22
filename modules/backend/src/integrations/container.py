@@ -185,7 +185,16 @@ def get_services() -> dict[str, Any]:
 
     ml_core_service = MLCoreService(llm_adapter=llm_adapter)
     avatar_voice_service = AvatarVoiceService()
+    if settings.render_queue_mode == "durable":
+        # Same interface, but renders become DB-backed jobs with retries,
+        # leases, a dead-letter queue and progress events (workers/render_queue.py).
+        from modules.backend.src.workers.render_queue import DurableAvatarFacade
+
+        avatar_voice_service = DurableAvatarFacade(avatar_voice_service)
     rag_service = RAGService()
+    from modules.backend.src.integrations.rag_cache import SharedRetrievalCache
+
+    rag_service.set_retrieval_cache(SharedRetrievalCache())
 
     orchestrator = TeacherOrchestrator(
         planner=PlannerAgent(llm_adapter=llm_adapter),

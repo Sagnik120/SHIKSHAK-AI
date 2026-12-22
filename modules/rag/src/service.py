@@ -54,12 +54,14 @@ class _RetrievalCache:
         self._ttl = ttl
 
     @staticmethod
-    def _make_key(doc_id: str, query: str, top_k: int) -> str:
-        raw = f"{doc_id}|{query.strip().lower()}|{top_k}"
+    def _make_key(doc_id: str, query: str, top_k: int, params: tuple = ()) -> str:
+        # Thresholds are part of the key: the same query retrieved with a
+        # different threshold is a different result.
+        raw = f"{doc_id}|{query.strip().lower()}|{top_k}|{params}"
         return hashlib.md5(raw.encode("utf-8")).hexdigest()
 
-    def get(self, doc_id: str, query: str, top_k: int) -> Optional[RetrievalResult]:
-        key = self._make_key(doc_id, query, top_k)
+    def get(self, doc_id: str, query: str, top_k: int, params: tuple = ()) -> Optional[RetrievalResult]:
+        key = self._make_key(doc_id, query, top_k, params)
         entry = self._cache.get(key)
         if entry is None:
             return None
@@ -72,8 +74,8 @@ class _RetrievalCache:
             return None
         return result
 
-    def put(self, doc_id: str, query: str, top_k: int, result: RetrievalResult) -> None:
-        key = self._make_key(doc_id, query, top_k)
+    def put(self, doc_id: str, query: str, top_k: int, result: RetrievalResult, params: tuple = ()) -> None:
+        key = self._make_key(doc_id, query, top_k, params)
         # Evict oldest if at capacity
         while len(self._order) >= self._max_entries:
             oldest = self._order.pop(0)
@@ -113,6 +115,8 @@ class RAGService:
             vector_store=self.vector_store,
             embedding_adapter=self.embedding_adapter
         )
+        # In-process by default; the backend injects a shared (Redis),
+        # versioned cache via set_retrieval_cache() so every replica shares hits.
         self._retrieval_cache = _RetrievalCache()
         # Logged once, not per query, so a degraded deploy is obvious without
         # drowning the log.
@@ -178,6 +182,10 @@ class RAGService:
 
         return parsed_doc
 
+    def set_retrieval_cache(self, cache) -> None:
+        """Swap the retrieval cache (must offer get/put/invalidate like _RetrievalCache)."""
+        self._retrieval_cache = cache
+
     def retrieve_context(
         self,
         document_id: Optional[str] = None,
@@ -206,7 +214,8 @@ class RAGService:
         query_text = self._cross_script_query(clean_doc_id, query_text)
 
         # Check TTL cache first
-        cached = self._retrieval_cache.get(clean_doc_id, query_text, top_k)
+        cache_params = (round(relevance_threshold, 4), round(confidence_threshold, 4))
+        cached = self._retrieval_cache.get(clean_doc_id, query_text, top_k, cache_params)
         if cached is not None:
             logger.debug(f"Retrieval cache HIT for query: {query_text[:40]}...")
             return cached
@@ -230,7 +239,7 @@ class RAGService:
             result = result.model_copy(update={"query_text": original_query, "refined_query": query_text})
 
         # Cache the result
-        self._retrieval_cache.put(clean_doc_id, query_text, top_k, result)
+        self._retrieval_cache.put(clean_doc_id, query_text, top_k, result, cache_params)
 
         return result
 
