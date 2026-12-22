@@ -23,6 +23,7 @@ networks, so: one driver per lesson (a new connection takes over), and
 resume replays saved material instead of regenerating it.
 """
 import asyncio
+import contextvars
 import json
 import time
 import logging
@@ -276,8 +277,13 @@ class LiveSession:
             self._reader_task.cancel()
 
     def _run(self, fn, *args, **kwargs):
-        """Run blocking work (LLM calls, rendering, DB) off the event loop."""
-        return asyncio.get_running_loop().run_in_executor(None, lambda: fn(*args, **kwargs))
+        """Run blocking work (LLM calls, rendering, DB) off the event loop.
+
+        The context is copied into the worker thread so context-scoped values
+        (the render owner, the request id) survive the hop.
+        """
+        ctx = contextvars.copy_context()
+        return asyncio.get_running_loop().run_in_executor(None, lambda: ctx.run(fn, *args, **kwargs))
 
     def _log_reaction(self, message: WSMessage) -> None:
         lesson_service.log_event(self.db, self.lesson, "reaction", payload=message.payload)
@@ -978,6 +984,11 @@ async def live_classroom(
         return
 
     session = LiveSession(websocket, lesson_id, payload["sub"])
+    # Renders enqueued from this classroom are owned by this learner + lesson,
+    # so their progress is published on the lesson's event stream.
+    from modules.backend.src.workers.render_queue import render_owner
+
+    render_owner.set((payload["sub"], lesson_id))
     session.start_reader()
     previous = _ACTIVE.get(lesson_id)
     _ACTIVE[lesson_id] = session

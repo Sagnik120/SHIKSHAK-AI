@@ -65,23 +65,32 @@ def preflight() -> None:
 
 def _production_warnings() -> None:
     """Flag the deploy-time footguns that are invisible until they bite."""
-    db_path = str(settings.database_url).replace("sqlite:///", "")
-    if not os.path.isabs(db_path):
-        db_path = str(settings.project_root / db_path)
+    from modules.backend.src.db.base import IS_POSTGRES
 
-    # Hosts like Render give a container an ephemeral filesystem: everything
-    # written is discarded on every deploy and restart. Only SQLite is
-    # supported, so without a mounted disk the database, uploads, rendered
-    # videos and the Chroma index all reset — accounts included.
-    print("\n  WARNING: all state is on the local filesystem:")
-    print(f"             database  {db_path}")
-    print(f"             uploads   {settings.upload_root}")
-    print(f"             media     {settings.media_root}")
-    print(f"             index     {os.getenv('CHROMA_PERSIST_DIR', './chroma_db')}")
-    print("           If this host has an ephemeral filesystem (Render free tier,")
-    print("           Heroku, most container PaaS), every deploy or restart wipes")
-    print("           accounts, lessons and uploads. Mount a persistent disk at")
-    print("           the data directory before taking real users.")
+    if IS_POSTGRES:
+        print("\n  Database: PostgreSQL (accounts and lessons survive redeploys).")
+        print("            Run `alembic upgrade head` on every deploy; set DB_AUTO_CREATE=false.")
+        print("  WARNING: uploads, rendered media and the vector index are still on the")
+        print(f"           local filesystem ({settings.upload_root}, {settings.media_root}).")
+        print("           Mount a persistent disk there or they reset on redeploy.")
+    else:
+        db_path = str(settings.database_url).replace("sqlite:///", "")
+        if not os.path.isabs(db_path):
+            db_path = str(settings.project_root / db_path)
+
+        # Hosts like Render give a container an ephemeral filesystem: everything
+        # written is discarded on every deploy and restart. With SQLite and no
+        # mounted disk the database, uploads, rendered videos and the Chroma
+        # index all reset, accounts included. Point DATABASE_URL at PostgreSQL.
+        print("\n  WARNING: all state is on the local filesystem:")
+        print(f"             database  {db_path}")
+        print(f"             uploads   {settings.upload_root}")
+        print(f"             media     {settings.media_root}")
+        print(f"             index     {os.getenv('CHROMA_PERSIST_DIR', './chroma_db')}")
+        print("           If this host has an ephemeral filesystem (Render free tier,")
+        print("           Heroku, most container PaaS), every deploy or restart wipes")
+        print("           accounts, lessons and uploads. Set DATABASE_URL to PostgreSQL")
+        print("           (docs/SETUP_GUIDE.md) and mount a disk for media.")
 
     print("\n  WARNING: retrieval models are loaded lazily on the FIRST document")
     print("           upload, not at startup. Defaults need roughly:")

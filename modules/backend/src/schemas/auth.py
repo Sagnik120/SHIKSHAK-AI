@@ -67,7 +67,9 @@ class ChangePasswordRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    # Optional: browsers send it as the httpOnly `shikshak_refresh` cookie
+    # instead, so page JavaScript never sees it. Native apps still send it here.
+    refresh_token: Optional[str] = None
 
 
 class UserOut(BaseModel):

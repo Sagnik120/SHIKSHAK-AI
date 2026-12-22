@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from modules.backend.src.db.base import get_db
 from modules.backend.src.db.models import User
+from modules.backend.src.core.ratelimit import limit_llm_calls
 from modules.backend.src.deps import get_current_user
 from modules.backend.src.services import lesson_service, skill_map
 
@@ -75,7 +76,7 @@ def set_skill_goal(body: GoalBody, user: User = Depends(get_current_user), db: S
 
 
 @router.post("/skill-map/concepts")
-def add_skill_concept(body: NewConcept, user: User = Depends(get_current_user)):
+def add_skill_concept(body: NewConcept, user: User = Depends(limit_llm_calls)):
     """Place a new AI topic on the shared map (LLM-assisted)."""
     try:
         return skill_map.add_concept(body.topic)

@@ -431,7 +431,7 @@ def learner(user_id: str, _: User = Depends(require_admin), db: Session = Depend
     profile = lesson_service.refresh_learner_profile(db, user.id)
     return {
         "learner": {**_learner_row(db, user), "grade": user.grade, "created_at": user.created_at.isoformat()},
-        "lessons": [lesson_service.lesson_summary(db, l) for l in lessons],
+        "lessons": lesson_service.lesson_summaries(db, list(lessons)),
         "strong_concepts": profile.strong_concepts[:12],
         "weak_concepts": profile.weak_concepts[:12],
         "escalations": [

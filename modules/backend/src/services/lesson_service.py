@@ -473,12 +473,26 @@ def log_event(
     node_id: Optional[str] = None,
     payload: Optional[dict] = None,
 ) -> None:
-    db.add(
-        LessonEvent(
-            lesson_id=lesson.id, event_type=event_type, node_id=node_id, payload=payload or {}
-        )
+    event = LessonEvent(
+        lesson_id=lesson.id, event_type=event_type, node_id=node_id, payload=payload or {}
     )
+    db.add(event)
     db.flush()
+    # Same transaction as the timeline row: the event reaches the lesson's
+    # stream if and only if this state change commits (transactional outbox).
+    from modules.backend.src.core import event_bus, outbox
+
+    outbox.record(
+        db,
+        event_bus.topic_for_lesson(lesson.id),
+        event_type,
+        {
+            "event_id": event.id,
+            "node_id": node_id,
+            "payload": payload or {},
+            "occurred_at": event.occurred_at.isoformat() if event.occurred_at else None,
+        },
+    )
 
 
 # --------------------------------------------------------------------------
@@ -687,8 +701,9 @@ def dashboard_summary(db: Session, user: User) -> dict:
 
     # Lessons paused for a mentor, and concepts skipped to come back to.
     needs_attention = []
+    summaries = dict(zip((lesson.id for lesson in lessons), lesson_summaries(db, list(lessons))))
     for lesson in lessons:
-        summary = lesson_summary(db, lesson)
+        summary = summaries[lesson.id]
         if summary["escalation"] and summary["escalation"]["status"] == "open":
             needs_attention.append({"kind": "paused", "lesson_id": lesson.id, "lesson_title": lesson.title,
                                     "concept": summary["escalation"]["concept"],
@@ -729,9 +744,9 @@ def dashboard_summary(db: Session, user: User) -> dict:
             ({"tag": k, "count": v} for k, v in (profile.misconception_counts or {}).items()),
             key=lambda x: -x["count"],
         )[:6],
-        "resume_lesson": lesson_summary(db, resume) if resume else None,
+        "resume_lesson": summaries[resume.id] if resume else None,
         "needs_attention": needs_attention[:10],
-        "recent_lessons": [lesson_summary(db, lesson) for lesson in lessons[:6]],
+        "recent_lessons": [summaries[lesson.id] for lesson in lessons[:6]],
         "score_trend": [
             {
                 "lesson_id": r.lesson_id,
@@ -763,15 +778,32 @@ def _activity_calendar(lessons: list[Lesson]) -> list[dict]:
     ]
 
 
-def lesson_summary(db: Session, lesson: Optional[Lesson]) -> Optional[dict]:
+_UNSET: Any = object()
+
+
+def lesson_summary(
+    db: Session,
+    lesson: Optional[Lesson],
+    *,
+    report: Any = _UNSET,
+    escalation: Any = _UNSET,
+) -> Optional[dict]:
+    """Summary card for one lesson.
+
+    Called in a loop this is an N+1: each call lazily loads the lesson's
+    nodes and runs its own report and escalation queries (3 extra queries
+    per lesson). List views use :func:`lesson_summaries`, which passes the
+    report/escalation in from batched queries.
+    """
     if lesson is None:
         return None
     from modules.backend.src.services import escalation_service
 
     total = len(lesson.nodes)
     done = sum(1 for n in lesson.nodes if n.status in COUNTED_STATUSES)
-    report = db.scalars(select(ReportRow).where(ReportRow.lesson_id == lesson.id)).first()
-    active = escalation_service.active_escalation(db, lesson)
+    if report is _UNSET:
+        report = db.scalars(select(ReportRow).where(ReportRow.lesson_id == lesson.id)).first()
+    active = escalation_service.active_escalation(db, lesson) if escalation is _UNSET else escalation
 
     return {
         "id": lesson.id,
@@ -805,6 +837,42 @@ def lesson_summary(db: Session, lesson: Optional[Lesson]) -> Optional[dict]:
         "review_pending": lesson.fsm_state == "REVIEW_PENDING",
         "to_review": sum(1 for n in lesson.nodes if n.status == "skipped"),
     }
+
+
+def lesson_summaries(db: Session, lessons: list[Lesson]) -> list[dict]:
+    """Summaries for many lessons in a constant number of queries.
+
+    nodes: one SELECT ... WHERE lesson_id IN (...) (selectinload);
+    reports: one IN query; open escalations: one IN query. So a page of 50
+    lessons costs 4 queries instead of 1 + 50 * 3.
+    """
+    if not lessons:
+        return []
+    from sqlalchemy.orm import selectinload
+
+    from modules.backend.src.db.models import Escalation
+    from modules.backend.src.services.escalation_service import OPEN_STATES
+
+    ids = [lesson.id for lesson in lessons]
+    # Populate .nodes for every lesson in ONE query (no-op for already-loaded ones).
+    db.scalars(
+        select(Lesson).where(Lesson.id.in_(ids)).options(selectinload(Lesson.nodes))
+        .execution_options(populate_existing=False)
+    ).all()
+    reports = {
+        r.lesson_id: r for r in db.scalars(select(ReportRow).where(ReportRow.lesson_id.in_(ids))).all()
+    }
+    escalations: dict[str, Any] = {}
+    for esc in db.scalars(
+        select(Escalation)
+        .where(Escalation.lesson_id.in_(ids), Escalation.status.in_(OPEN_STATES))
+        .order_by(Escalation.opened_at.desc())
+    ).all():
+        escalations.setdefault(esc.lesson_id, esc)  # newest open one wins, as in active_escalation
+    return [
+        lesson_summary(db, lesson, report=reports.get(lesson.id), escalation=escalations.get(lesson.id))
+        for lesson in lessons
+    ]
 
 
 def lesson_detail(db: Session, lesson: Lesson) -> dict:

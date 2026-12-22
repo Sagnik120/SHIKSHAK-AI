@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -116,7 +116,28 @@ def _user_out(user: User) -> UserOut:
     )
 
 
-def _issue_tokens(db: Session, user: User, request: Request) -> TokenResponse:
+REFRESH_COOKIE = "shikshak_refresh"
+
+
+def _set_refresh_cookie(response: Optional[Response], raw_refresh: str) -> None:
+    """httpOnly cookie scoped to /auth: page scripts (and any XSS) can't read
+    it, and it is only ever sent to the refresh/logout endpoints."""
+    if response is None:
+        return
+    samesite = os.getenv("REFRESH_COOKIE_SAMESITE", "lax").strip().lower()
+    response.set_cookie(
+        REFRESH_COOKIE,
+        raw_refresh,
+        max_age=settings.refresh_token_ttl_days * 86400,
+        httponly=True,
+        secure=settings.environment == "production" or samesite == "none",
+        samesite=samesite if samesite in ("lax", "strict", "none") else "lax",
+        path=f"{settings.api_v1_str}/auth",
+    )
+
+
+def _issue_tokens(db: Session, user: User, request: Request,
+                  response: Optional[Response] = None) -> TokenResponse:
     """Mint an access token plus a fresh stored refresh token for this device."""
     raw_refresh = generate_opaque_token()
     db.add(
@@ -132,6 +153,7 @@ def _issue_tokens(db: Session, user: User, request: Request) -> TokenResponse:
     user.failed_login_count = 0
     user.locked_until = None
     db.flush()
+    _set_refresh_cookie(response, raw_refresh)
 
     return TokenResponse(
         access_token=create_access_token(user.id, user.email, user.token_version),
@@ -366,6 +388,7 @@ def signup_staff(
 def verify_email(
     payload: VerifyOTPRequest,
     request: Request,
+    response: Response,
     background: BackgroundTasks,
     db: Session = Depends(get_db, scope="function"),
 ):
@@ -386,7 +409,7 @@ def verify_email(
     db.flush()
 
     background.add_task(email_service.send_welcome, user.email, user.full_name)
-    return _issue_tokens(db, user, request)
+    return _issue_tokens(db, user, request, response)
 
 
 @router.post("/resend-otp", response_model=MessageResponse)
@@ -433,7 +456,8 @@ def resend_otp(
 # --------------------------------------------------------------------------
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db, scope="function")):
+def login(payload: LoginRequest, request: Request, response: Response,
+          db: Session = Depends(get_db, scope="function")):
     login_limiter.check(db, client_ip(request))
 
     email = _normalise_email(payload.email)
@@ -471,13 +495,22 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db,
             detail="Please verify your email before signing in. Check your inbox for the code.",
         )
 
-    return _issue_tokens(db, user, request)
+    return _issue_tokens(db, user, request, response)
 
 
 @router.post("/refresh", response_model=TokenResponse)
-def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get_db, scope="function")):
-    """Rotate the refresh token: the presented one is revoked and replaced."""
-    token_hash = digest_token(payload.refresh_token)
+def refresh(request: Request, response: Response, payload: Optional[RefreshRequest] = None,
+            db: Session = Depends(get_db, scope="function")):
+    """Rotate the refresh token: the presented one is revoked and replaced.
+
+    The token comes from the body (native apps) or the httpOnly cookie
+    (browsers). Presenting an already-rotated token is treated as theft and
+    revokes every session of that user (reuse detection).
+    """
+    raw = (payload.refresh_token if payload else None) or request.cookies.get(REFRESH_COOKIE)
+    if not raw:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    token_hash = digest_token(raw)
     record = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == token_hash)).first()
 
     invalid = HTTPException(status_code=401, detail="Session expired. Please sign in again.")
@@ -503,16 +536,20 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
     record.revoked_at = utcnow()
     record.last_used_at = utcnow()
     db.flush()
-    return _issue_tokens(db, user, request)
+    return _issue_tokens(db, user, request, response)
 
 
 @router.post("/logout", response_model=MessageResponse)
-def logout(payload: RefreshRequest, db: Session = Depends(get_db, scope="function")):
-    record = db.scalars(
-        select(RefreshToken).where(RefreshToken.token_hash == digest_token(payload.refresh_token))
-    ).first()
-    if record and record.revoked_at is None:
-        record.revoked_at = utcnow()
+def logout(request: Request, response: Response, payload: Optional[RefreshRequest] = None,
+           db: Session = Depends(get_db, scope="function")):
+    raw = (payload.refresh_token if payload else None) or request.cookies.get(REFRESH_COOKIE)
+    if raw:
+        record = db.scalars(
+            select(RefreshToken).where(RefreshToken.token_hash == digest_token(raw))
+        ).first()
+        if record and record.revoked_at is None:
+            record.revoked_at = utcnow()
+    response.delete_cookie(REFRESH_COOKIE, path=f"{settings.api_v1_str}/auth")
     return MessageResponse(message="Signed out.")
 
 

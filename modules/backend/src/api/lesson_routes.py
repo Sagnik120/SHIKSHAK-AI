@@ -14,6 +14,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 from modules.backend.src.config import settings
 from modules.backend.src.db.base import get_db
 from modules.backend.src.db.models import Document, Lesson, User, utcnow
+from modules.backend.src.core.ratelimit import limit_llm_calls
 from modules.backend.src.deps import get_current_user
 from modules.backend.src.services import lesson_service
 from modules.backend.src.services.session_manager import session_manager
@@ -301,7 +303,7 @@ def create_lesson(
 @router.post("/{lesson_id}/plan")
 def generate_plan(
     lesson_id: str,
-    user: User = Depends(get_current_user),
+    user: User = Depends(limit_llm_calls),
     db: Session = Depends(get_db, scope="function"),
 ):
     """Run UNDERSTAND + PLAN and persist the resulting curriculum."""
@@ -372,7 +374,13 @@ def list_lessons(
     ).all()
 
     return {
-        "lessons": [lesson_service.lesson_summary(db, lesson) for lesson in rows],
+        "lessons": (
+            # LESSON_LIST_STRATEGY=naive reproduces the old N+1 loop: it exists
+            # only so benchmark B2 can measure before/after on the same build.
+            [lesson_service.lesson_summary(db, lesson) for lesson in rows]
+            if os.getenv("LESSON_LIST_STRATEGY", "batched") == "naive"
+            else lesson_service.lesson_summaries(db, list(rows))
+        ),
         "count": len(rows),
         "total": total,
         "offset": offset,
@@ -620,7 +628,7 @@ def practice_questions(
 @router.post("/{lesson_id}/practice/generate")
 def generate_practice(
     lesson_id: str,
-    user: User = Depends(get_current_user),
+    user: User = Depends(limit_llm_calls),
     db: Session = Depends(get_db, scope="function"),
 ):
     """Practice Lab: fresh questions for this lesson's weakest concepts."""
@@ -641,13 +649,23 @@ def answer_practice_question(
     lesson_id: str,
     interaction_id: str,
     payload: PracticeAnswer,
+    request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db, scope="function"),
 ):
+    """Grade a practice answer. Send an ``Idempotency-Key`` header to make a
+    retried submit (double click, flaky network) return the first result
+    instead of recording a second attempt."""
+    from modules.backend.src.core.idempotency import run_idempotent
     from modules.backend.src.services import practice_service
 
-    lesson = _owned_lesson(db, lesson_id, user)
-    try:
-        return practice_service.grade(db, lesson, user.id, interaction_id, payload.answer)
-    except practice_service.PracticeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    def handler():
+        lesson = _owned_lesson(db, lesson_id, user)
+        try:
+            result = practice_service.grade(db, lesson, user.id, interaction_id, payload.answer)
+        except practice_service.PracticeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        db.commit()
+        return 200, result
+
+    return run_idempotent(request, db, user.id, payload.model_dump(), handler)
