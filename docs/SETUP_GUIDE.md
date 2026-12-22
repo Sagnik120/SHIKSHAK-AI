@@ -126,7 +126,11 @@ Do this:
   **`production`** branch (the PR's branch), not `main`:
   `git checkout production && git add -A && git commit -m "Fix pnpm setup path in CI" && git push origin production`.
   The PR re-runs CI by itself.
-  If the next error is about the Node version, change `node-version: 20` to `22` in the same file.
+* If `frontend` fails at **Run actions/setup-node@v4** with *"This version of pnpm requires at least
+  Node.js v22.13"* / `No such built-in module: node:sqlite`: pnpm 11 needs Node 22+. **Already fixed**:
+  `ci.yml` now uses `node-version: 22`. Push it with the same commands as above
+  (`git add .github/workflows/ci.yml docs/SETUP_GUIDE.md`, commit, `git push origin production`).
+  If your Vercel/Render builds use Node 20, set them to 22.x as well.
 * If `frontend` fails at *"Generated API types are up to date"*: run
   `cd FRONTEND && pnpm gen:api && cd ..`, then `git add -A && git commit -m "Regenerate API types" && git push`.
 * Any other red job: open it, copy the error lines, and paste them into a new Claude session.
