@@ -1,0 +1,17 @@
+Limit  (cost=129.80..129.88 rows=32 width=87) (actual time=0.032..0.034 rows=50 loops=1)
+  Buffers: shared hit=11
+  ->  Sort  (cost=129.80..129.88 rows=32 width=87) (actual time=0.032..0.033 rows=50 loops=1)
+        Sort Key: occurred_at DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 38kB
+        Buffers: shared hit=11
+        ->  Bitmap Heap Scan on lesson_events  (cost=4.88..129.00 rows=32 width=87) (actual time=0.009..0.016 rows=299 loops=1)
+              Recheck Cond: (((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text) AND (ROW(occurred_at, id) < ROW('2026-11-22 01:55:26.6103+05:30'::timestamp with time zone, '300'::smallint)))
+              Heap Blocks: exact=5
+              Buffers: shared hit=11
+              ->  Bitmap Index Scan on ix_lesson_events_keyset  (cost=0.00..4.87 rows=32 width=0) (actual time=0.008..0.008 rows=299 loops=1)
+                    Index Cond: (((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text) AND (ROW(occurred_at, id) < ROW('2026-11-22 01:55:26.6103+05:30'::timestamp with time zone, '300'::smallint)))
+                    Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.021 ms
+Execution Time: 0.038 ms

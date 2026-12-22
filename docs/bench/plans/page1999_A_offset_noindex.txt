@@ -1,0 +1,15 @@
+Limit  (cost=31200.98..31201.11 rows=50 width=87) (actual time=20.818..20.821 rows=50 loops=1)
+  Buffers: shared hit=1767, temp read=1260 written=1263
+  ->  Sort  (cost=30951.23..31207.90 rows=102667 width=87) (actual time=15.772..19.089 rows=99950 loops=1)
+        Sort Key: occurred_at DESC, id DESC
+        Sort Method: external merge  Disk: 10080kB
+        Buffers: shared hit=1767, temp read=1260 written=1263
+        ->  Bitmap Heap Scan on lesson_events  (cost=1240.09..17491.43 rows=102667 width=87) (actual time=0.839..4.286 rows=100199 loops=1)
+              Recheck Cond: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+              Heap Blocks: exact=1684
+              Buffers: shared hit=1767
+              ->  Bitmap Index Scan on ix_lesson_events_lesson_id  (cost=0.00..1214.43 rows=102667 width=0) (actual time=0.767..0.767 rows=100199 loops=1)
+                    Index Cond: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+                    Buffers: shared hit=83
+Planning Time: 0.037 ms
+Execution Time: 21.077 ms

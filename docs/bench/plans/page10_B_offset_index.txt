@@ -1,0 +1,7 @@
+Limit  (cost=284.87..316.46 rows=50 width=87) (actual time=0.142..0.153 rows=50 loops=1)
+  Buffers: shared hit=215
+  ->  Index Scan Backward using ix_lesson_events_keyset on lesson_events  (cost=0.55..65289.27 rows=103333 width=87) (actual time=0.014..0.139 rows=500 loops=1)
+        Index Cond: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+        Buffers: shared hit=215
+Planning Time: 0.074 ms
+Execution Time: 0.164 ms

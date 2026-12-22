@@ -1,0 +1,21 @@
+Limit  (cost=28908.86..28914.69 rows=50 width=87) (actual time=13.027..13.994 rows=50 loops=1)
+  Buffers: shared hit=1797, temp read=1014 written=1263
+  ->  Gather Merge  (cost=23080.95..33063.18 rows=85556 width=87) (actual time=9.368..13.167 rows=50000 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=1797, temp read=1014 written=1263
+        ->  Sort  (cost=22080.93..22187.87 rows=42778 width=87) (actual time=7.596..8.095 rows=16983 loops=3)
+              Sort Key: occurred_at DESC, id DESC
+              Sort Method: external merge  Disk: 4784kB
+              Buffers: shared hit=1797, temp read=1014 written=1263
+              Worker 0:  Sort Method: external merge  Disk: 2656kB
+              Worker 1:  Sort Method: external merge  Disk: 2656kB
+              ->  Parallel Bitmap Heap Scan on lesson_events  (cost=1240.09..16742.82 rows=42778 width=87) (actual time=0.285..1.693 rows=33400 loops=3)
+                    Recheck Cond: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+                    Heap Blocks: exact=900
+                    Buffers: shared hit=1767
+                    ->  Bitmap Index Scan on ix_lesson_events_lesson_id  (cost=0.00..1214.43 rows=102667 width=0) (actual time=0.771..0.771 rows=100199 loops=1)
+                          Index Cond: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+                          Buffers: shared hit=83
+Planning Time: 0.033 ms
+Execution Time: 14.430 ms

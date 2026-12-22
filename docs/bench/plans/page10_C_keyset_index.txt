@@ -1,0 +1,7 @@
+Limit  (cost=0.55..147.32 rows=50 width=87) (actual time=0.011..0.023 rows=50 loops=1)
+  Buffers: shared hit=8
+  ->  Index Scan Backward using ix_lesson_events_keyset on lesson_events  (cost=0.55..33664.42 rows=11468 width=87) (actual time=0.011..0.020 rows=50 loops=1)
+        Index Cond: (((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text) AND (ROW(occurred_at, id) < ROW('2026-11-22 11:07:56.6103+05:30'::timestamp with time zone, 99750)))
+        Buffers: shared hit=8
+Planning Time: 0.072 ms
+Execution Time: 0.032 ms

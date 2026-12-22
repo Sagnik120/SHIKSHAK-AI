@@ -1,0 +1,13 @@
+Limit  (cost=2166.56..2210.75 rows=50 width=87) (actual time=190.926..190.935 rows=50 loops=1)
+  Buffers: shared hit=891929 read=2966
+  ->  Incremental Sort  (cost=1.30..91324.76 rows=103333 width=87) (actual time=173.323..190.895 rows=2500 loops=1)
+        Sort Key: occurred_at DESC, id DESC
+        Presorted Key: occurred_at
+        Full-sort Groups: 76  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+        Buffers: shared hit=891929 read=2966
+        ->  Index Scan Backward using ix_lesson_events_occurred_at on lesson_events  (cost=0.42..86789.29 rows=103333 width=87) (actual time=169.007..190.741 rows=2502 loops=1)
+              Filter: ((lesson_id)::text = '5488bb9ae2654ec0b63c0e3eba075e0f'::text)
+              Rows Removed by Filter: 888546
+              Buffers: shared hit=891929 read=2966
+Planning Time: 0.043 ms
+Execution Time: 190.943 ms
