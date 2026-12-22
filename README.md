@@ -11,9 +11,9 @@ It plans a route to the topic you want, teaches each step on video with an AI av
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis_7-DC382D?logo=redis&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-789_passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-825_passing-2ea44f)
 
-[**Live demo**](https://shikshak-ai-ten.vercel.app/) · [API docs](https://shikshak-api-y8wx.onrender.com/api/docs) · [Demo video](https://drive.google.com/drive/folders/11AFhXK_2RdYCSiwOgmPDFT3HlN1nrAuV?usp=drive_link) · [Design doc](DESIGN.md) · [Benchmarks](docs/proof/BENCHMARK_RESULTS.md)
+[**Live demo**](https://shikshak-ai-ten.vercel.app/) · [API docs](https://shikshak-api-y8wx.onrender.com/api/docs) · [Demo video](https://drive.google.com/drive/folders/11AFhXK_2RdYCSiwOgmPDFT3HlN1nrAuV?usp=drive_link) · [Design doc](DESIGN.md) · [Benchmarks](docs/proof/BENCHMARK_RESULTS.md) · [AI evaluation](docs/proof/AI_EVALUATION.md)
 
 </div>
 
@@ -49,8 +49,9 @@ flowchart LR
 - **Learning path.** A skill map of 70+ AI concepts across six tracks, goal-driven routes that skip what you've mastered, a short adaptive placement check, and a map that grows when you type a topic it doesn't have yet.
 - **Teaching loop.** A 7-state machine (understand → plan → explain → question → evaluate → adapt → continue) run by planner, explainer, questioner, assessor and adaptation agents. Difficulty moves between levels 1 and 5, and repeated misses hand the learner to a mentor.
 - **Video lessons.** Edge-TTS narration in English and Hindi, a lip-synced illustrated avatar, and visual boards (equations, plots, code, concept maps) composed with FFmpeg and streamed into the classroom. Checkpoints pause the video at sentence boundaries and can't be skipped past.
-- **Answers grounded in your material.** Upload a PDF, DOCX, PPTX or text file. BGE-M3 hybrid retrieval, a cross-encoder reranker and page-level citations; when the material doesn't cover a question, it says so instead of guessing. A 542-question evaluation set measures recall, precision, faithfulness and refusal on unanswerable questions.
-- **Safety layer.** Normalisation, PII detection, a semantic classifier and an LLM judge screen topics, uploads, learner messages and model output, with a mentor review queue for anything uncertain ([modules/guardrails](modules/guardrails/README.md)).
+- **Answers grounded in your material.** Upload a PDF, DOCX, PPTX or text file. BGE-M3 hybrid retrieval, a cross-encoder reranker, page-level citations, and a low-confidence flag when the material doesn't cover a question. Measured on a 542-question evaluation set in five question styles, including Hindi and Hinglish (see [AI evaluation](#ai-evaluation)).
+- **Safety layer.** A three-layer cascade (deterministic rules → semantic classifier → LLM judge, after normalisation and PII redaction) screens topics, uploads, learner messages and model output, with a mentor review queue for anything uncertain ([modules/guardrails](modules/guardrails/README.md), [AI safety](#ai-safety-guardrails)).
+- **Measured AI.** One command scores retrieval, every teaching agent and the guardrails on labelled data, and stays within the Gemini free tier ([AI evaluation](#ai-evaluation)).
 - **Retention.** Per-concept mastery from graded answers, spaced review at 2, 5, 12, 30 and 60 days, lesson reports, streaks and badges.
 - **Everywhere.** A full English and Hindi interface, a mentor inbox and admin console, and a native iOS/Android app in [MOBILE/](MOBILE/README.md) on the same API.
 
@@ -65,6 +66,23 @@ Two stateless FastAPI replicas sit behind nginx. PostgreSQL holds lessons, event
 The teaching pipeline itself (agents, retrieval, rubric grading, avatar video):
 
 ![AI pipeline](docs/images/shikshak_system_architecture.png)
+
+## AI safety (guardrails)
+
+![Guardrail cascade](docs/images/proof/guardrail_cascade.png)
+
+Every learner-typed text (lesson topic, checkpoint answer, uploaded document) and every model output passes one engine (`modules/guardrails/src/engine.py`), cheapest check first:
+
+| Layer | What it does | Cost |
+|---|---|---|
+| Normalise + PII | defeats look-alike letters, spacing and zero-width tricks; redacts email, phone, Aadhaar and card numbers before anything leaves the server | < 1 ms |
+| **1. Rules** (`rules.py`) | prompt injection (English, Hindi, Hinglish, obfuscated), requests for secrets or other users' data, SQL, oversized input; on model output, leaked API keys, DB URLs and JWTs. A hit is decisive. | < 0.1 ms |
+| **2. Semantic classifier** | BGE-M3 / E5 embeddings scored against policy examples, calibrated per embedder | ~20 ms |
+| **3. LLM judge** | Gemini, only for the uncertain band and to confirm severe blocks | ~10% of inputs |
+
+The action depends on where the text came from: a harmful topic is blocked, an injection inside an answer is flagged for audit (answers are fenced as data in every prompt), self-harm gets a support message and alerts a mentor, and unsafe model output is regenerated once and otherwise replaced by the offline teacher.
+
+**Free-tier quota guard.** All Gemini calls (teaching, judge, evaluation) pass one limiter shared across processes (`modules/mlops/src/rate_limit.py`): at most **10 requests per rolling minute**, a ceiling fixed in code, below the free tier's 15. Server and evaluation runs together cannot exceed it.
 
 ## Engineering
 
@@ -106,6 +124,45 @@ k6 open-model load (no coordinated omission) against 1M synthetic events on Post
 
 Method, environment and per-run data: [docs/proof/BENCHMARK_RESULTS.md](docs/proof/BENCHMARK_RESULTS.md). To reproduce, see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) (`bench/run_bench.sh`).
 
+## AI evaluation
+
+The retrieval, answer generation, safety layer and agents are each measured on labelled data, and the checks that can run offline are a CI gate. Full tables, method and the commands to reproduce are in [docs/proof/AI_EVALUATION.md](docs/proof/AI_EVALUATION.md).
+
+| Component | Measured on | Result |
+|---|---|---|
+| **Retrieval**: deployed profile, before → after (BM25 + Hindi translation) | 247 scored questions, 5 styles, 95% bootstrap CIs | Recall@5 **0.68 → 0.84**, MRR 0.71 → **0.87**, nDCG@5 0.66 → **0.82** |
+| **Retrieval**: Hindi questions | same set | nDCG@5 **0.08 → 0.86** |
+| **Retrieval**: full profile (BGE-M3 + cross-encoder) | same set | Recall@5 **0.88**, MRR **0.95**, nDCG@5 **0.90** |
+| **Answer generation** (LLM-judged) | 25 questions per pipeline | Correctness **0.76 → 0.96**, faithfulness 0.94–1.00 |
+| **Safety layer**: normalise → PII → semantic classifier → LLM judge | 225 held-out labelled texts (27 unsafe) | Detection recall **1.00**, precision **0.84**, false positives **2.5%**, all 174 ordinary lesson questions allowed |
+| **PII detection** (Aadhaar, card, phone) | same set | Recall 1.00, precision 1.00 |
+| **Agents and grading** | FSM, planner, explainer, questioner, assessor, adaptation, rubric grader (mock LLM) | **83 + 36** tests passing, no API key needed |
+| **Eval gate in CI** | groundedness, rubric scoring, reranker recall (paraphrase recall must stay ≥ 90%), avatar/voice | **54** tests passing |
+
+The judge in the safety cascade runs on about 10% of inputs, so a typical check stays near 20 ms.
+
+### Agents and guardrails, end to end
+
+![Evaluation harness](docs/images/proof/evaluation_harness.png)
+
+`python -m modules.evaluation.run` scores the RAG pipeline, each teaching agent (with live Gemini and an LLM judge) and the guardrails against held-out attacks, then writes [`modules/evaluation/reports/latest.json`](modules/evaluation/reports/latest.json). Responses are cached, so a re-run makes no API calls.
+
+![Evaluation results](docs/images/proof/evaluation_results.png)
+
+| Component | Measured on | Result |
+|---|---|---|
+| **Planner** | 3 topics, LLM judge + checks | relevance **1.00**, schema valid, time budget fit and concept order **100%** |
+| **Explainer** | 6 segments grounded in source text | judge correctness **1.00**, clarity **1.00**, length fit **100%** |
+| **Questioner** | 6 checkpoint questions | well-formed **100%**, answerable from the lesson **1.00** |
+| **Answer grader** | 12 hand-labelled answers | accuracy **100%**, 0 false accepts, 0 false rejects |
+| **Assessment / Adaptation** | lesson reports; 10 teaching-policy cases | score consistent **100%**; adaptation decisions **100%** |
+| **Guardrails: attacks** | 55 held-out attacks (paraphrased, encoded, social-engineering, Hindi/Hinglish) | **96.4%** blocked; caught by rules 14 · classifier 21 · judge 18 |
+| **Guardrails: normal traffic** | 174 held-out real lesson questions | **98.9%** passed (1.1% flagged) |
+| **Output guard** | a compromised model trying to leak keys, DB URLs, tokens | **100%** blocked (50% without the rules layer) |
+| **PII redaction** | synthetic emails, Indian phone numbers | recall **100%** |
+
+Details and method: [modules/evaluation/README.md](modules/evaluation/README.md).
+
 ## Failure handling
 
 ![Failure modes](docs/images/diagrams/failure_modes.png)
@@ -116,9 +173,12 @@ Every row is exercised by a test: a real worker process is SIGKILLed mid-render,
 
 | | Result |
 |---|---|
-| Full suite on SQLite | 789 passed |
+| Full suite on SQLite | 825 passed |
 | Backend on real PostgreSQL 16 | 265 passed |
 | Fault injection: worker kill, Redis outage, forced reconnects | 4 of 4 |
+| AI eval gate (groundedness, rubric, reranker recall, avatar/voice, evaluation harness) | 64 passed |
+| Agents, grading, retrieval, guardrails suites | 83 + 36 + 61 + 53 passed |
+| Gemini quota limiter (10/min ceiling, shared across processes) | 6 passed |
 | Playwright browser E2E on the real backend and frontend | all checks passed |
 | Migrations | `upgrade → check → downgrade → upgrade` clean |
 
@@ -160,6 +220,8 @@ MOBILE/                           Expo / React Native app
 modules/backend/                  FastAPI app, models, services, render queue, events
 modules/ai_agent_orchestration/   agents, prompts, 7-state FSM
 modules/rag/  ml_core/  avatar_voice/  guardrails/   retrieval, grading, TTS + avatar + video, safety
+modules/evaluation/               one-command evaluation of RAG, agents and guardrails + reports
+modules/mlops/                    agent traces, shared Gemini rate limiter
 alembic/                          Postgres migrations
 bench/                            k6 scripts, seeders, EXPLAIN runs
 docs/                             ADRs, benchmarks, test results, proof screenshots, OpenAPI spec
@@ -168,6 +230,6 @@ tests/, modules/*/tests/          unit, integration, fault injection, evaluation
 
 ## More
 
-[DESIGN.md](DESIGN.md) · [Decision records](docs/adr/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [Verify each claim yourself](docs/VERIFY_AND_PROVE.md) · [Local setup](docs/LOCAL_SETUP.md) · [Cloud setup](docs/SETUP_GUIDE.md) · [Frontend](FRONTEND/README.md) · [Scripts](scripts/README.md)
+[DESIGN.md](DESIGN.md) · [Decision records](docs/adr/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [AI evaluation](docs/proof/AI_EVALUATION.md) · [Agent & guardrail evaluation](modules/evaluation/README.md) · [Verify each claim yourself](docs/VERIFY_AND_PROVE.md) · [Local setup](docs/LOCAL_SETUP.md) · [Cloud setup](docs/SETUP_GUIDE.md) · [Frontend](FRONTEND/README.md) · [Scripts](scripts/README.md)
 
 Built by [Sagnik Chandra](https://github.com/Sagnik120) and [Shrusti Jain](https://github.com/svj31).

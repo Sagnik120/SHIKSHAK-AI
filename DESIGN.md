@@ -187,6 +187,16 @@ used to run inside the request or WebSocket handler. It is now a job.
 * Token bucket (atomic Lua on Redis) per user on LLM-backed endpoints (plan,
   practice generation, skill concepts). Returns `429 RATE_LIMITED` with
   `Retry-After`. This protects the free-tier Gemini quota.
+* Outbound, every Gemini call (teaching, guardrail judge, evaluation; retries
+  included) takes a slot from a rolling 61-second window stored in a shared
+  file under a file lock (`modules/mlops/src/rate_limit.py`). At most **10
+  calls per minute across all processes**, a ceiling fixed in code, below the
+  free tier's 15. A caller that cannot get a slot in time is served by the
+  offline teacher, so the quota is never exceeded and nothing is billed.
+* Guardrails run as a cascade (rules → semantic classifier → LLM judge); the
+  rules layer is deterministic and decides alone on a hit, so most attacks
+  never cost a model call. Measured in `modules/evaluation` (see
+  [AI evaluation](docs/proof/AI_EVALUATION.md)).
 * Access tokens last 15 min. Refresh tokens rotate on every use. If a
   refresh token is used twice, every session for that user is revoked
   (theft detection). The refresh token is also set as an `httpOnly`, `SameSite`
