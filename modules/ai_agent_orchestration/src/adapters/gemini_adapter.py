@@ -7,6 +7,7 @@ import httpx
 
 from modules.ai_agent_orchestration.src.adapters.llm_adapter import LLMAdapter
 from modules.ai_agent_orchestration.src.adapters.offline_teacher import offline_reply
+from modules.mlops.src.rate_limit import RateLimited, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -132,10 +133,13 @@ class GeminiLLMAdapter(LLMAdapter):
                 resp.raise_for_status()
                 data = resp.json()
                 candidates = data.get("candidates", [])
+                text = None
                 if candidates and "content" in candidates[0]:
                     parts = candidates[0]["content"].get("parts", [])
                     if parts and "text" in parts[0]:
-                        return parts[0]["text"]
+                        text = parts[0]["text"]
+                if text is not None:
+                    return text
                 # Falling through here silently served mock content as if it
                 # were the model's. Say why, so a truncated or blocked reply
                 # is visible in the log instead of looking like a short lesson.
@@ -145,6 +149,12 @@ class GeminiLLMAdapter(LLMAdapter):
                     m, reason, data.get("promptFeedback"),
                 )
                 last_error = RuntimeError(f"empty response (finishReason={reason})")
+            except RateLimited as e:
+                # Our own client-side cap, not a provider failure: no cooldown.
+                if self.raise_on_failure:
+                    raise
+                logger.info("Gemini call deferred by the client rate limiter (%s)", e)
+                return self.fallback.complete(messages, tools)
             except Exception as e:
                 logger.warning(f"Live Gemini call for '{m}' failed ({e}).")
                 last_error = e
@@ -161,7 +171,9 @@ class GeminiLLMAdapter(LLMAdapter):
     def _post_with_retry(self, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> httpx.Response:
         """POST, retrying rate limits, transient 5xx and network errors briefly."""
         attempt = 0
+        bucket = limiter("gemini")
         while True:
+            bucket.acquire()  # every attempt, retries included, spends a slot
             try:
                 with httpx.Client(timeout=REQUEST_TIMEOUT_SEC) as client:
                     resp = client.post(url, headers=headers, json=payload)
