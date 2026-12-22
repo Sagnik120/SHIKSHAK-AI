@@ -37,6 +37,7 @@
 | ⚡ | [Quick start (TL;DR)](#-quick-start-tldr) | Run the project in 3 commands |
 | 💡 | [Project overview](#-project-overview) | The problem, our solution, and how Shikshak AI covers it |
 | ✨ | [Key features](#-key-features) | Everything the tutor does, grouped by purpose |
+| 🏭 | [Production engineering](#-production-engineering) | Postgres, durable queue, outbox, idempotency, benchmarks |
 | 🏗️ | [System architecture](#%EF%B8%8F-system-architecture) | How the pieces fit together, with diagrams |
 | 🛠️ | [Technologies used](#%EF%B8%8F-technologies-used) | The full stack, layer by layer |
 | 📁 | [Project structure](#-project-structure) | Where everything lives in the repo |
@@ -178,13 +179,56 @@ flowchart LR
 ### 🔐 Production-grade platform
 - 🔑 JWT + rotating HTTP-only refresh tokens, bcrypt, login lockout
 - ✉️ OTP email verification (SMTP / Resend, with a dev fallback)
-- 💾 Durable sessions in **SQLite WAL**: lessons resume where they stopped
+- 💾 Durable sessions in **PostgreSQL** (SQLite for dev): lessons resume where they stopped
+- 🧵 Durable render queue, transactional outbox, resumable event WebSocket
 - 🌐 Full **English / हिन्दी** interface
 - 📈 Agent trace sink for observability · 🐳 Docker ready
 
 </td>
 </tr>
 </table>
+
+---
+
+## 🏭 Production engineering
+
+The production data plane, built on top of the hackathon prototype. Full
+design: **[DESIGN.md](DESIGN.md)**. Decisions: **[docs/adr/](docs/adr/)**.
+
+| Area | What it does |
+|---|---|
+| **PostgreSQL 16 + Alembic** | JSONB, timestamptz, composite and partial indexes; migrations checked in CI (`alembic check`); SQLite kept for dev |
+| **API contract** | `/api/v1`, one error envelope, `X-Request-ID` everywhere, committed OpenAPI spec with a breaking-change gate, generated TypeScript client |
+| **Durable render queue** | `FOR UPDATE SKIP LOCKED` claims, leases + heartbeats, fenced writes, stage checkpoints, jittered retries, dead-letter queue, graceful degradation to slides |
+| **Idempotency** | `Idempotency-Key` on work-creating POSTs; 50 parallel duplicates create exactly 1 job |
+| **Events** | Transactional outbox → Redis Streams → WebSocket with `last_id` resume, heartbeats, in-band token refresh |
+| **Caching & limits** | Redis cache-aside with versioned keys + single-flight; Lua token bucket on LLM endpoints; circuit breaker with in-process fallbacks |
+| **Observability** | Prometheus metrics by route template, `/healthz` + `/readyz`, provisioned Grafana dashboard |
+
+**Measured** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md), local PostgreSQL 16, 1M events):
+
+| Benchmark | Before | After |
+|---|---:|---:|
+| B1 event history, page 1999 (DB time) | 21.5 ms (OFFSET) | **0.039 ms** (keyset) |
+| B1 event history, deep page HTTP p95 | 95.7 ms | **37.0 ms** |
+| B2 lesson list throughput | 44 req/s (N+1) | **174 req/s** (batched) |
+| B3 retrieval work at 40% repeats | 400 runs | **228 runs** (43% saved) |
+
+**Failure modes** (each one has a test):
+
+| Failure | Behaviour |
+|---|---|
+| Worker SIGKILLed mid-render | lease expires → another worker resumes from the last checkpointed stage |
+| Redis down | local cache + in-memory bus; API stays ready |
+| Client retries a POST | same response replayed, no duplicate work |
+| WebSocket drops | reconnect with jitter + `last_id` → zero missed events |
+| Avatar model slow/failing | lesson degrades to narrated slides |
+| Job keeps failing | dead-letter queue, admin requeue |
+
+Run it all: `docker compose -f docker-compose.prod.yml up --build` (Postgres,
+Redis, migrations, 2 API replicas behind nginx, worker, Prometheus, Grafana).
+Accounts and deploy steps: [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
+How to verify each claim: [docs/VERIFY_AND_PROVE.md](docs/VERIFY_AND_PROVE.md).
 
 ---
 
@@ -615,6 +659,9 @@ pnpm lint                     # lint
 | 🏗️ | [System Architecture Diagram](docs/images/shikshak_system_architecture.png) |
 | 🖥️ | [Frontend README](FRONTEND/README.md) |
 | 🛠️ | [Scripts Reference](scripts/README.md) |
+| 🏭 | [Design: production data plane](DESIGN.md) · [ADRs](docs/adr/README.md) |
+| 📊 | [Benchmarks](docs/BENCHMARKS.md) · [Verify & prove](docs/VERIFY_AND_PROVE.md) |
+| ☁️ | [Setup guide (cloud accounts)](docs/SETUP_GUIDE.md) · [Diagram prompts](docs/DIAGRAM_PROMPTS.md) |
 
 ---
 
