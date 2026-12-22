@@ -239,6 +239,21 @@ This is the showcase choice: a live dashboard of the real production API.
    * Authentication: choose **Basic** with any dummy user and password if "none"
      isn't offered (`/metrics` ignores them).
    * **Test connection** → **Save scrape job**.
+   * **If Test connection says "did not return a valid response":** the form is fine; the URL
+     isn't answering with metrics. `/metrics` needs no login (the Basic user/password is ignored).
+     First open `https://shikshak-api-y8wx.onrender.com/metrics` in a browser tab. Free Render sleeps
+     when idle and takes 30–60 s to wake, so reload until you see plain text lines such as
+     `http_requests_total`. Then click **Test connection** again right away. If the browser shows
+     404 or an error, Render is still on the old code: Render → shikshak-api → **Events/Logs** →
+     wait for the latest deploy to say *Live* (or **Manual Deploy → Deploy latest commit**, branch
+     `production`).
+   * **Already fixed in code:** `/metrics` now answers GET and HEAD with the classic content type
+     `text/plain; version=0.0.4` (Grafana's tester rejected `1.0.0` and HEAD → 404). So **push the
+     fix first** (commands in "Final commit" below), wait until Render shows the new deploy **Live**
+     (~3 min; the free instance may then need 30–60 s to wake), open
+     `https://shikshak-api-y8wx.onrender.com/metrics` once, then click **Test connection** again.
+     If it still fails, switch auth to **Bearer** with a dummy token and retry; if it still fails, skip
+     Grafana and use the `/metrics` page + Render → Metrics screenshots as observability proof.
 3. Find the data source UID: **Connections → Data sources** → click
    `grafanacloud-…-prom`. The UID is the last part of the browser URL.
 4. Open `deploy/grafana/dashboards/shikshak.json` in any text editor, **copy
@@ -312,3 +327,23 @@ the local demo video. Show production engineering with the live `/readyz`, Grafa
 - [ ] Vercel switched to `production`: live test works 📸, Neon `lessons` row 📸
 - [ ] Grafana Cloud dashboard 📸 + snapshot link
 - [ ] Diagrams, benchmark chart, README badge/links
+
+
+## Final commit: code fix + proof screenshots (branch `production`, then merge to `main`)
+
+Proof images are already renamed in `docs/images/proof/`: `ci-pr-green.png`, `ci-run-summary.png`,
+`render-readyz-live.png`, `neon-tables-alembic.png`, `neon-lessons-row.png`, `vercel-live-dashboard.png`,
+`ci-main-badge.png` (Actions run #6 on `main`, all green), `metrics-endpoint.png` (live `/metrics` page).
+Still to add (later): `grafana-dashboard.png` once the Grafana connection works. Then, from the `SHIKSHAK-AI` folder:
+
+```bash
+git checkout production
+git pull origin production
+git add modules/backend/src/main.py docs/SETUP_GUIDE.md docs/images/proof
+git commit -m "Serve /metrics as Prometheus 0.0.4 + HEAD for Grafana; add deployment proof screenshots"
+git push origin production
+```
+
+Render auto-deploys from `production`. CI runs on the push only via a PR, so open a **new PR
+production → main** (Compare & pull request), wait for the 3 green checks, **Merge**. Re-run the
+`git add docs/images/proof` + commit + push the same way whenever you add the last screenshots.
