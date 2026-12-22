@@ -172,8 +172,13 @@ class FFmpegCompositor:
         tts_result: TTSResult,
         avatar_result: AvatarRenderResult,
         visual_result: VisualRenderResult,
+        slides_only: bool = False,
     ) -> RenderedVideoSegment:
-        """Compose all streams into a final synchronized 1920x1080 video segment."""
+        """Compose all streams into a final synchronized 1920x1080 video segment.
+
+        ``slides_only`` is the graceful-degradation path used when the avatar
+        stage failed: voice over the visual board, no talking head.
+        """
         session_id = uuid.uuid4().hex[:8]
         output_mp4 = os.path.join(self.output_dir, f"segment_{node_id}_{session_id}.mp4")
 
@@ -185,7 +190,7 @@ class FFmpegCompositor:
         # VIDEO_MODE=lite: voice + slide only, low-res, 1 thread. The full 1080p
         # composition needs ~1.5 GB / many CPU-seconds; free hosts have 512 MB.
         lite = os.getenv("VIDEO_MODE", "full").strip().lower() == "lite"
-        if self.ffmpeg_bin and not lite:
+        if self.ffmpeg_bin and not lite and not slides_only:
             try:
                 ffmpeg_success = self._compose_with_ffmpeg(
                     output_mp4=output_mp4,
