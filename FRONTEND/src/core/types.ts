@@ -411,6 +411,7 @@ export interface WhyEntry {
   kind: string;
   node_id: string | null;
   concept: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   params: Record<string, unknown> & { [k: string]: any };
 }
 

@@ -59,8 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: FRONTEND/package.json
       - uses: actions/setup-node@v4
-        with: {node-version: 20, cache: pnpm, cache-dependency-path: FRONTEND/pnpm-lock.yaml}
+        with: {node-version: 22, cache: pnpm, cache-dependency-path: FRONTEND/pnpm-lock.yaml}
       - run: pnpm install --frozen-lockfile
       - name: Generated API types are up to date
         run: pnpm gen:api && git diff --exit-code src/core/api-types.ts
