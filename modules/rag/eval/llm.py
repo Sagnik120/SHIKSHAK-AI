@@ -81,7 +81,8 @@ def ask_json(prompt: str, system: str = "", tag: str = "") -> Any:
             last = e
         except RuntimeError as e:
             # Quota (429) or a transient outage: wait it out with growing back-off.
-            if "429" not in str(e) and "503" not in str(e) and "500" not in str(e):
+            from modules.mlops.src.rate_limit import RateLimited
+            if not isinstance(e, RateLimited) and "429" not in str(e) and "503" not in str(e) and "500" not in str(e):
                 raise
             last = e
             time.sleep(min(90, 10 * (attempt + 1)))
