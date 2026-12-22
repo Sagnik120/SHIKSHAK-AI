@@ -1,0 +1,30 @@
+    event_delivery_lag_ms..........: avg=98.33ms  min=10ms     med=92ms     p(90)=144ms    p(95)=165ms    p(99)=288ms    max=1.14s   
+    events_received................: 121317  198.8204/s
+    missed_events..................: 0       0/s
+    reconnects.....................: 2630    4.310176/s
+
+    HTTP
+    http_req_duration..............: avg=178.24ms min=178.24ms med=178.24ms p(90)=178.24ms p(95)=178.24ms p(99)=178.24ms max=178.24ms
+      { expected_response:true }...: avg=178.24ms min=178.24ms med=178.24ms p(90)=178.24ms p(95)=178.24ms p(99)=178.24ms max=178.24ms
+    http_req_failed................: 0.00%   0 out of 1
+    http_reqs......................: 1       0.001639/s
+
+    EXECUTION
+    iteration_duration.............: avg=18.14ms  min=2.08µs   med=5.79µs   p(90)=11.83µs  p(95)=13.7µs   p(99)=30.95µs  max=10m9s   
+    iterations.....................: 2327941 3815.146767/s
+    vus............................: 133     min=133       max=200
+    vus_max........................: 200     min=200       max=200
+
+    NETWORK
+    data_received..................: 33 MB   54 kB/s
+    data_sent......................: 1.7 MB  2.8 kB/s
+
+    WEBSOCKET
+    ws_connecting..................: avg=14.95ms  min=891.08µs med=4.72ms   p(90)=24.91ms  p(95)=101.41ms p(99)=182.72ms max=274.76ms
+    ws_msgs_received...............: 158949  260.493614/s
+    ws_msgs_sent...................: 4456    7.302717/s
+    ws_session_duration............: avg=44.01s   min=2.08ms   med=44.77s   p(90)=53.77s   p(95)=55s      p(99)=55.98s   max=56.35s  
+    ws_sessions....................: 2759    4.521588/s
+
+
+

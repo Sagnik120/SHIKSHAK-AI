@@ -1,0 +1,6 @@
+[local_pg] PostgreSQL ready at postgresql://postgres:@/postgres?host=/Users/shrustijain/.shikshak_bench_pgdata
+{
+  "logical_requests": 601,
+  "jobs_created": 630,
+  "duplicate_jobs": 29
+}
