@@ -205,14 +205,20 @@ design: **[DESIGN.md](DESIGN.md)**. Decisions: **[docs/adr/](docs/adr/)**.
 | **Caching & limits** | Redis cache-aside with versioned keys + single-flight; Lua token bucket on LLM endpoints; circuit breaker with in-process fallbacks |
 | **Observability** | Prometheus metrics by route template, `/healthz` + `/readyz`, provisioned Grafana dashboard |
 
-**Measured** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md), local PostgreSQL 16, 1M events):
+**Measured** with k6 on 1M rows, PostgreSQL 16, median of 3 runs ([docs/proof/BENCHMARK_RESULTS.md](docs/proof/BENCHMARK_RESULTS.md)):
 
 | Benchmark | Before | After |
 |---|---:|---:|
-| B1 event history, page 1999 (DB time) | 21.5 ms (OFFSET) | **0.039 ms** (keyset) |
-| B1 event history, deep page HTTP p95 | 95.7 ms | **37.0 ms** |
-| B2 lesson list throughput | 44 req/s (N+1) | **174 req/s** (batched) |
-| B3 retrieval work at 40% repeats | 400 runs | **228 runs** (43% saved) |
+| B1 deep-page event history p95 (100 req/s) | 21.8 ms (OFFSET) | **3.6 ms** (keyset) |
+| B1 at 200 req/s | OFFSET collapsed: 55% errors | **3.0 ms p95, 0 errors** |
+| B2 lesson list p95 / p99 | 51.9 / 188 ms (N+1) | **10.7 / 31 ms** (batched) |
+| B3 retrieval work, 40% repeated questions | 400 runs | **228 runs** (43% saved) |
+| B4 render request | blocks for the whole render | **13 ms p95** → `202` + job id |
+| B5 duplicates under 5% response loss + retries | 29 | **0** |
+| B6 WebSocket soak, 200 sockets, 2,630 forced reconnects | n/a | **0 missed events** |
+| Cloud profile memory (512 MB free tier) | ~3.8 GB full ML profile | **187 MB peak** |
+
+Tests: 789 passed (SQLite) · 265 passed on real PostgreSQL · Playwright browser E2E all checks passed ([docs/proof/TEST_RESULTS.md](docs/proof/TEST_RESULTS.md)).
 
 **Failure modes** (each one has a test):
 

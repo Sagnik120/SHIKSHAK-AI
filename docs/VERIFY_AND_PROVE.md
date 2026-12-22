@@ -118,20 +118,19 @@ Optional E2E (free, local browser):
 
 ---
 
-## Resume bullets: fill in only from your measured numbers
+## Resume bullets (numbers measured in docs/proof/BENCHMARK_RESULTS.md)
 
 * Migrated a FastAPI + LangGraph AI-tutor backend from SQLite to **PostgreSQL 16 +
   Alembic** (JSONB, partial and composite indexes; migrations checked in CI).
-  Keyset pagination cut deep-page event queries from **21.5 ms to 0.04 ms**
-  on 1M rows, and removing N+1 loading raised dashboard throughput **4×**
-  (44 → 174 req/s).
+  Keyset pagination cut deep-page p95 from **21.8 ms to 3.6 ms** on 1M rows (OFFSET
+  collapsed at 2× load), and removing N+1 loading cut dashboard p95 **51.9 → 10.7 ms**.
 * Replaced in-request video rendering with a **durable Postgres job queue**
   (`SKIP LOCKED` claims, leases, heartbeats, fenced writes, stage checkpoints,
   jittered retries, DLQ, graceful degradation), proven by a test that
   SIGKILLs a worker mid-render.
 * Built **exactly-once-effect APIs** with Idempotency-Keys (50 parallel
-  duplicates → 1 job) and a **transactional outbox → Redis Streams** WebSocket
-  with `last_id` resume (0 missed events across forced reconnects).
+  duplicates → 1 job; 29 → 0 duplicate jobs under 5% injected response loss) and a **transactional outbox → Redis Streams** WebSocket
+  with `last_id` resume (0 missed events across 2,630 forced reconnects).
 * Added Redis cache-aside with versioned keys and single-flight (43%
   retrieval work saved), Lua token-bucket rate limiting, refresh-token
   rotation with reuse detection, Prometheus/Grafana metrics, an OpenAPI
