@@ -1,0 +1,31 @@
+{
+  "no_cache": {
+    "all_p50_ms": 1.255,
+    "all_p95_ms": 1.319,
+    "all_mean_ms": 1.264,
+    "repeated_p50_ms": 1.248,
+    "repeated_p95_ms": 1.297,
+    "retrievals_executed": 400,
+    "total_retrieval_ms": 505.5,
+    "n": 400
+  },
+  "shared_cache": {
+    "all_p50_ms": 1.251,
+    "all_p95_ms": 1.319,
+    "all_mean_ms": 0.739,
+    "repeated_p50_ms": 0.019,
+    "repeated_p95_ms": 0.025,
+    "retrievals_executed": 228,
+    "total_retrieval_ms": 295.7,
+    "n": 400
+  },
+  "hit_rate": 0.43,
+  "retrieval_work_saved_pct": 43.0,
+  "setup": {
+    "queries": 400,
+    "repeat_fraction": 0.4,
+    "embedding_backend": "lexical",
+    "reranker": "false",
+    "cache_backend": "in-process"
+  }
+}

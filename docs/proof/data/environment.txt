@@ -1,0 +1,6 @@
+date_utc=2026-12-22T18:14:09Z
+machine=Darwin arm64
+cpu=Apple M5
+ram_gb=16
+k6=k6 v2.4.0 (commit/devel, go1.27.4, darwin/arm64)
+args=-e MODE=keyset -e DEPTH=1500 -e RATE=100

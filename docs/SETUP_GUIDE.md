@@ -17,12 +17,12 @@ What's left is only what needs **your accounts on websites**.
 | Code | old: `/health` works, the new `/readyz` returns 404, no Postgres or Redis |
 
 **Plan (fastest, and the best result): reuse the existing deployment.** The
-hackathon is over, so you upgrade the same Render and Vercel services in place:
+project is already live, so you upgrade the same Render and Vercel services in place:
 
 * The **demo link** (`shikshak-ai-ten.vercel.app`), the **demo video** and the README links
   stay valid. Nothing to recreate, and no new URLs to spread around.
 * The code goes to a **new branch `production`**, and Render and Vercel switch to it.
-  **`version7` stays untouched** as the hackathon snapshot, so rollback is one click
+  **`version7` stays untouched** as the earlier snapshot, so rollback is one click
   (switch the branch back).
 * The existing demo video shows the full local profile (avatar). It stays your "AI
   quality" showcase. The live site shows the production engineering.
@@ -41,7 +41,7 @@ dashboards (you have these).
 | 3 | 💻 + 🌐 Push branch `production`, run CI | 10 min + 15 min wait |
 | 4 | 🌐 Render: switch the existing service to the new code | 15 min + 10 min build |
 | 5 | 🌐 Vercel: switch the existing project + live test | 10 min |
-| 6 | 🌐 Grafana Cloud dashboard | 25 min |
+| 6 | 🌐 Grafana Cloud dashboard (**optional, parked**) | 25 min |
 | 7 | README polish + diagrams | 30 min |
 
 **Total: about 2 h hands-on.**
@@ -117,7 +117,7 @@ Do this:
    **ci / backend-postgres** and **ci / frontend** to turn green (a Vercel preview check may also appear; that's fine).
 5. When all are green, click **Merge pull request → Confirm merge**. This puts the identical code on
    `main`, which also runs CI on `main` (that gives the README badge). Keep the `production` branch;
-   don't delete it, because Render and Vercel deploy from it. `version7` stays untouched as the hackathon snapshot.
+   don't delete it, because Render and Vercel deploy from it. `version7` stays untouched as the earlier snapshot.
 
 * If `frontend` fails at **Run pnpm/action-setup@v4** with *"No pnpm version is specified"*:
   the action looks for `packageManager` in the **root** `package.json`, but ours lives in
@@ -226,7 +226,11 @@ scraping in step 6 keeps it awake).
 **Rollback:** switch Production Branch back to `version7` and redeploy, or use the **Rollback**
 button on the previous deployment.
 
-## Step 6: 🌐 Grafana Cloud live dashboard (25 min)
+## Step 6 (OPTIONAL, parked): 🌐 Grafana Cloud live dashboard (25 min)
+
+> **Status:** the scrape-job *Test connection* kept failing, so this is parked as a backup, like Docker.
+> The project is complete without it: live `/metrics` and `/readyz` plus Render → Metrics are the
+> observability proof. Try again only if you have spare time, after the latest code is deployed.
 
 This is the showcase choice: a live dashboard of the real production API.
 
@@ -239,6 +243,21 @@ This is the showcase choice: a live dashboard of the real production API.
    * Authentication: choose **Basic** with any dummy user and password if "none"
      isn't offered (`/metrics` ignores them).
    * **Test connection** → **Save scrape job**.
+   * **If Test connection says "did not return a valid response":** the form is fine; the URL
+     isn't answering with metrics. `/metrics` needs no login (the Basic user/password is ignored).
+     First open `https://shikshak-api-y8wx.onrender.com/metrics` in a browser tab. Free Render sleeps
+     when idle and takes 30–60 s to wake, so reload until you see plain text lines such as
+     `http_requests_total`. Then click **Test connection** again right away. If the browser shows
+     404 or an error, Render is still on the old code: Render → shikshak-api → **Events/Logs** →
+     wait for the latest deploy to say *Live* (or **Manual Deploy → Deploy latest commit**, branch
+     `production`).
+   * **Already fixed in code:** `/metrics` now answers GET and HEAD with the classic content type
+     `text/plain; version=0.0.4` (Grafana's tester rejected `1.0.0` and HEAD → 404). So **push the
+     fix first** (commands in "Final commit" below), wait until Render shows the new deploy **Live**
+     (~3 min; the free instance may then need 30–60 s to wake), open
+     `https://shikshak-api-y8wx.onrender.com/metrics` once, then click **Test connection** again.
+     If it still fails, switch auth to **Bearer** with a dummy token and retry; if it still fails, skip
+     Grafana and use the `/metrics` page + Render → Metrics screenshots as observability proof.
 3. Find the data source UID: **Connections → Data sources** → click
    `grafanacloud-…-prom`. The UID is the last part of the browser URL.
 4. Open `deploy/grafana/dashboards/shikshak.json` in any text editor, **copy
@@ -250,23 +269,23 @@ This is the showcase choice: a live dashboard of the real production API.
 7. 📸 Screenshot the dashboard. Then **Share → Snapshot → Publish snapshot** →
    copy the public link (for the README and your resume).
 
-## Step 7: README polish + diagrams (40 min)
+## Step 7: README polish + diagrams (done)
 
-1. **Diagrams:** use the prompts in `docs/DIAGRAM_PROMPTS.md` in Gemini → fix any
-   misspelled labels → save them to `docs/images/`.
-2. **Benchmark chart:** the numbers are in `docs/proof/BENCHMARK_RESULTS.md`. Make a
-   simple bar chart in Google Sheets (before vs after) and save it as `docs/images/benchmarks.png`.
-3. **Live demo link:** it stays https://shikshak-ai-ten.vercel.app, so nothing to change. Optionally add a
-   line saying the hackathon snapshot is preserved on the `version7` branch.
-4. **README additions** near the top: the CI badge
-   `![CI](https://github.com/Sagnik120/SHIKSHAK-AI/actions/workflows/ci.yml/badge.svg?branch=main)`, the
-   Grafana snapshot link, and your screenshots from `docs/images/proof/`. If you want,
-   ask Claude in a new session to insert them. Give it the links.
-5. **Demo video:** upload the existing demo video to YouTube (unlisted) and link it.
+Diagrams are in `docs/images/diagrams/` (architecture, render job state machine, outbox flow,
+idempotency flow, keyset vs OFFSET, failure modes, benchmarks chart) and are embedded in the
+README, DESIGN.md and docs/BENCHMARKS.md. The CI badge, live links and proof screenshots are
+in the README. What's left for you:
+
+1. Check the README on GitHub after the merge (images load, badge is green).
+2. Upload the demo video to YouTube (unlisted) and replace the Drive link if you want.
+3. Optional: pin the repo and add a short repo description plus topics
+   (`fastapi`, `nextjs`, `postgresql`, `redis`, `rag`, `k6`) in GitHub → About.
 
 ---
 
 ## Optional extras (skip if short on time)
+
+**Grafana Cloud dashboard:** parked; see Step 6. Optional, along with Docker below.
 
 **Docker multi-replica stack (local, ~45 min, mostly build time):** shows nginx → 2 API
 replicas, a separate worker, local Prometheus/Grafana, and a Redis-outage demo. Install Docker
@@ -310,5 +329,25 @@ the local demo video. Show production engineering with the live `/readyz`, Grafa
 - [ ] Branch `production` pushed, PR into `main` with 3 green CI checks 📸, merged
 - [ ] Render switched to `production`: live `/readyz` shows database ok + redis ok 📸, Metrics 📸
 - [ ] Vercel switched to `production`: live test works 📸, Neon `lessons` row 📸
-- [ ] Grafana Cloud dashboard 📸 + snapshot link
-- [ ] Diagrams, benchmark chart, README badge/links
+- [ ] (Optional, parked) Grafana Cloud dashboard 📸 + snapshot link
+- [x] Diagrams (`docs/images/diagrams/`), benchmark chart, README badge/links (done)
+
+
+## Final commit: code fix + proof screenshots (branch `production`, then merge to `main`)
+
+Proof images are already renamed in `docs/images/proof/`: `ci-pr-green.png`, `ci-run-summary.png`,
+`render-readyz-live.png`, `neon-tables-alembic.png`, `neon-lessons-row.png`, `vercel-live-dashboard.png`,
+`ci-main-badge.png` (Actions run #6 on `main`, all green), `metrics-endpoint.png` (live `/metrics` page).
+Still to add (later): `grafana-dashboard.png` once the Grafana connection works. Then, from the `SHIKSHAK-AI` folder:
+
+```bash
+git checkout production
+git pull origin production
+git add modules/backend/src/main.py docs/SETUP_GUIDE.md docs/images/proof
+git commit -m "Serve /metrics as Prometheus 0.0.4 + HEAD for Grafana; add deployment proof screenshots"
+git push origin production
+```
+
+Render auto-deploys from `production`. CI runs on the push only via a PR, so open a **new PR
+production → main** (Compare & pull request), wait for the 3 green checks, **Merge**. Re-run the
+`git add docs/images/proof` + commit + push the same way whenever you add the last screenshots.
