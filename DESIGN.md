@@ -6,11 +6,24 @@ observability. The AI pipeline (planner, RAG, FSM teaching loop, avatar/voice)
 is described in the README and the module docs.
 
 Decisions are recorded as ADRs in [docs/adr/](docs/adr/). Measured numbers
-are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+are in [docs/proof/BENCHMARK_RESULTS.md](docs/proof/BENCHMARK_RESULTS.md); how to
+reproduce them is in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+**Live deployment:** frontend on Vercel, API on Render (free instance), Neon
+PostgreSQL, Upstash Redis. CI (GitHub Actions) gates every pull request.
+
+**Goals:** a render never runs twice or gets lost, events are never missed across
+reconnects, a hot query cannot stampede the database, and the API stays up when
+Redis is down. **Non-goals:** multi-region, exactly-once delivery, a message broker
+(see §11).
 
 ---
 
 ## 1. Architecture
+
+![Production architecture](docs/images/diagrams/architecture.png)
+
+The same layout as text:
 
 ```
                 ┌──────────── Next.js 16 (FRONTEND) ────────────┐
@@ -65,7 +78,7 @@ single process on SQLite with no Redis (dev, tests, free-tier hosting):
     so the claim query only scans live jobs, however large the history gets.
   * `ix_outbox_unpublished` is partial (`published_at IS NULL`) and gives the relay
     the same property.
-* **Keyset pagination** with opaque base64 cursors (`core/pagination.py`). OFFSET
+* **Keyset pagination** (diagram: [keyset_vs_offset](docs/images/diagrams/keyset_vs_offset.png)) with opaque base64 cursors (`core/pagination.py`). OFFSET
   is still served on the old endpoint shape, marked deprecated.
 * **N+1 removal:** the lesson list and admin learner detail load nodes,
   reports and escalations in batched `IN (…)` queries (`lesson_summaries`).
@@ -86,6 +99,8 @@ single process on SQLite with no Redis (dev, tests, free-tier hosting):
 
 ## 4. Idempotency (`core/idempotency.py`)
 
+![Idempotency flow](docs/images/diagrams/idempotency_flow.png)
+
 Stripe-style `Idempotency-Key` on POSTs that create work (render requests,
 practice answers):
 
@@ -103,6 +118,8 @@ practice answers):
    caught it is still in the suite.
 
 ## 5. Durable render queue (`workers/render_queue.py`)
+
+![Render job lifecycle](docs/images/diagrams/render_job_state_machine.png)
 
 The avatar video render (TTS → slide visuals → talking head → ffmpeg compose)
 used to run inside the request or WebSocket handler. It is now a job.
@@ -133,6 +150,8 @@ used to run inside the request or WebSocket handler. It is now a job.
   stream as ephemeral messages. Terminal events go through the outbox.
 
 ## 6. Events: transactional outbox and resumable WebSocket
+
+![Outbox to WebSocket](docs/images/diagrams/outbox_events_flow.png)
 
 * `lesson_service.log_event` and the render queue write an `outbox_events` row
   **in the same transaction** as the state change (no dual write).
@@ -182,9 +201,12 @@ used to run inside the request or WebSocket handler. It is now a job.
 * `/healthz` checks the process is up (liveness). `/readyz` requires the DB and
   only *reports* Redis, because Redis is optional and must not take the API out
   of the load balancer.
-* Grafana dashboard provisioned from `deploy/grafana/dashboards/shikshak.json`.
+* Grafana dashboard provisioned from `deploy/grafana/dashboards/shikshak.json`
+  (part of `docker-compose.prod.yml`).
 
 ## 10. Failure-mode table
+
+![Failure modes](docs/images/diagrams/failure_modes.png)
 
 | Failure | Detection | Behaviour | Proven by |
 |---|---|---|---|
