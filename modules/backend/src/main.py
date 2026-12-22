@@ -287,10 +287,12 @@ def readiness():
                         content={"status": "ready" if ready else "not_ready", "checks": checks})
 
 
-@app.get("/metrics", include_in_schema=False)
+@app.api_route("/metrics", methods=["GET", "HEAD"], include_in_schema=False)
 def prometheus_metrics():
-    body, content_type = metrics.metrics_payload()
-    return Response(content=body, media_type=content_type)
+    body, _ = metrics.metrics_payload()
+    # Classic Prometheus text format 0.0.4: accepted by every scraper, including
+    # Grafana Cloud's "Metrics Endpoint" connection tester (which rejects 1.0.0).
+    return Response(content=body, media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.get("/health", tags=["system"])
